@@ -50,7 +50,7 @@ func (modelFitValidator) Analyze(in Input) Result {
 		r.noData("active days", "No usage in this window.")
 		return r
 	}
-	r.restsOn(activeDays(&in), "active days")
+	r.restsOn(tokenDays(&in))
 	tiers := modelTierTotals(in.ByModel)
 
 	total := tiers.premium + tiers.cheaper + tiers.other
@@ -92,6 +92,7 @@ func (modelFitValidator) Analyze(in Input) Result {
 		r.Caveats = append(r.Caveats, "Lines per 1M tokens count only usage whose source records lines for the model that ran. This leaves out "+
 			humanize.PercentOrDash(left, known, 0)+" of tiered tokens from sources that record no lines or "+report.SharedUsage+".")
 	}
+	r.Caveats = append(r.Caveats, uncountedCaveats(tokensByTool(in.Usage))...)
 	r.Takeaway = modelFitTakeaway(unpriceable, known > 0, premiumShare)
 	return r
 }
@@ -165,15 +166,20 @@ func cheaperTierLabel() string {
 
 // modelBars ranks models by token usage descending, for the dashboard's model-split
 // visualization. No re-sort needed here: BuildInput already sorts ByModel by Tokens desc.
+// It is nil when no source behind the window counts tokens: models ran, so an empty ranking
+// would deny usage that was only never measured.
 func modelBars(models []ModelStat) []Bar {
 	var maxTokens int64
 	if len(models) > 0 {
 		maxTokens = models[0].Tokens
 	}
-	bars := make([]Bar, len(models))
+	var bars []Bar
 	for i := range models {
 		m := &models[i]
-		bars[i] = Bar{Label: groupLabel(m.Model), Value: humanize.Count(m.Tokens) + " tokens", Frac: fracOf(m.Tokens, maxTokens)}
+		if !m.Tokened {
+			continue
+		}
+		bars = append(bars, Bar{Label: groupLabel(m.Model), Value: humanize.Count(m.Tokens) + " tokens", Frac: fracOf(m.Tokens, maxTokens)})
 	}
 	return bars
 }

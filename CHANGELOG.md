@@ -33,6 +33,34 @@ Discussion.
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-24
+
+### Fixed
+
+- **Codex edits** read as zero in rollouts where newer Codex builds record a `FileChange` item
+  in `item_completed`. assaio read only the older `patch_apply_end` event. It stored 0 edits,
+  0 lines added or removed, 0 rework and no write call. Token counts and cost were right.
+  assaio reads both records. The first `backfill` after the upgrade corrects every rollout still
+  on disk ([correction](docs/corrections.md#codex-edits-recorded-as-items-read-as-zero)).
+- **Antigravity tool calls** named `search_web`, `write_file` and `edit_file` counted as "other".
+  `search_web` counts as a search. `write_file` and `edit_file` count as writes and therefore as
+  edits, which this source counts from write calls. The total number of tool calls is unchanged
+  ([correction](docs/corrections.md#antigravity-writes-and-searches-were-counted-as-other)).
+- **Re-read activity counts** could double in v0.40.0 only. Ordinary passes kept the larger count in
+  each column for every source. A mid-turn Codex read left trailing calls on both turns. Re-reads
+  again replace counts except for Claude Code, where several transcripts can carry one turn. Its
+  rows are unchanged. Only Claude Code reports a blocked rebuild
+  ([correction](docs/corrections.md#a-re-read-counted-activity-twice)).
+- **`analyze` and a source with no token counter** — coverage showed `agy (cost only): 0%` and
+  model-fit listed `(unknown): 0 tokens` for Antigravity CLI. Both verdicts omit those rows and
+  name the sources they leave out in a caveat. Confidence for `coverage`, `model-fit`,
+  `cache-hygiene`, `subscription-fit` and `reasoning-share` counts only days with token data
+  ([correction](docs/corrections.md#a-source-with-no-token-counter-was-drawn-at-zero)).
+- **`digest`** printed `-0%` or `+0%` for a change smaller than half a percent. It prints `-<1%`
+  or `+<1%`. Only equal values print `0%`.
+- **`reprice`** printed `+$-0 (+-0.0%)` for a route that cost the same as the observed route.
+  It prints `+$0 (+0.0%)`.
+
 ## [0.40.0] - 2026-12-24
 
 ### Breaking
@@ -2171,7 +2199,8 @@ Discussion.
 - Cost honesty throughout: every `$` disclosed as an estimate at public
   pay-as-you-go API prices; unpriced models render an honest blank, never a fake `$0`.
 
-[Unreleased]: https://github.com/assaio/assaio/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/assaio/assaio/compare/v0.40.1...HEAD
+[0.40.1]: https://github.com/assaio/assaio/releases/tag/v0.40.1
 [0.40.0]: https://github.com/assaio/assaio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/assaio/assaio/releases/tag/v0.39.0
 [0.38.0]: https://github.com/assaio/assaio/releases/tag/v0.38.0

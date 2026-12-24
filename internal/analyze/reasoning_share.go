@@ -34,7 +34,7 @@ func (reasoningValidator) Analyze(in Input) Result {
 		r.noData("active days", "No output tokens in this window.")
 		return r
 	}
-	r.restsOn(activeDays(&in), "active days")
+	r.restsOn(tokenDays(&in))
 	var reasoning, reportingOutput int64
 	for i := range in.Usage {
 		u := &in.Usage[i]

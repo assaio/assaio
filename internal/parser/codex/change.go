@@ -7,11 +7,11 @@ import (
 	"github.com/assaio/assaio/internal/parser"
 )
 
-// patchFileChange is one file's entry in a patch_apply_end's changes map. Codex writes it
-// as a type-discriminated union: an `update` carries a unified diff, while an `add` (and
-// symmetrically a `delete`) carries the file's whole body instead. The map key (an
-// absolute file path) is used only to scope rework tracking in memory and is never copied
-// onto a usage.Record (PRIVACY.md).
+// patchFileChange is one file's entry in the changes map of a patch_apply_end or of a
+// FileChange item. Codex writes it as a type-discriminated union: an `update` carries a
+// unified diff, while an `add` (and symmetrically a `delete`) carries the file's whole body
+// instead. The map key (an absolute file path) is used only to scope rework tracking in
+// memory and is never copied onto a usage.Record (PRIVACY.md).
 type patchFileChange struct {
 	Type        string `json:"type"`
 	UnifiedDiff string `json:"unified_diff"`

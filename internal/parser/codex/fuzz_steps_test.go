@@ -13,8 +13,10 @@ import (
 // enforces, so a malformed rollout can produce a shorter sequence but never an
 // uninterpretable one.
 func FuzzParseSteps(f *testing.F) {
-	if b, err := os.ReadFile("testdata/rollout.jsonl"); err == nil {
-		f.Add(b)
+	for _, capture := range []string{"testdata/rollout.jsonl", "testdata/rollout_items.jsonl"} {
+		if b, err := os.ReadFile(capture); err == nil { //nolint:gosec // a fixture path this file lists
+			f.Add(b)
+		}
 	}
 	// The calibration trace is the only checked-in Codex capture holding a turn, a named call and
 	// a multi-file patch in one file, which is the shape every sequence invariant below turns on.

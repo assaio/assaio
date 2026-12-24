@@ -33,10 +33,10 @@ type Result struct {
 	// history and keeps the horizon's worth of it, and evidence dropped in silence is the thing
 	// skip-and-count exists to prevent. It is not Skipped -- nothing failed to be read.
 	HorizonSteps int64
-	// Lowered is how many stored rows this run left with a lower figure. Assigned columns exist so a
-	// corrected attribution rule can reach history, which means the store cannot tell a fix
-	// landing from a parser regression erasing evidence -- so the count is reported rather than
-	// left to be inferred from a figure that quietly shrank.
+	// Lowered is how many stored rows this run left with a lower figure. Counters are replaced so a
+	// corrected attribution rule can reach history and so activity can move to the turn that closed
+	// after it, which means the store cannot tell either from a parser regression erasing evidence --
+	// so the count is reported rather than left to be inferred from a figure that quietly shrank.
 	Lowered int
 	// Identity is what this run's re-reads replaced in stored identity columns, or declined to
 	// report, for the same reason Lowered is counted.
@@ -44,9 +44,10 @@ type Result struct {
 	// StepsChanged is how many stored steps this run left with a different time, kind, position,
 	// target or model.
 	StepsChanged int
-	// Blocker is the input that kept this pass from correcting stored figures downward when it was
-	// meant to: one outside the roots searched that is still on disk, or one that would not open.
-	// Empty when the pass rebuilt, and when it was never meant to.
+	// Blocker is the input that kept this pass from being a rebuild when it was meant as one: one
+	// outside the roots searched that is still on disk, or one that would not open. Empty when the
+	// pass rebuilt, when it was never meant to, and for a source whose every pass replaces what
+	// it reads, where a rebuild lowers nothing a plain pass would not.
 	Blocker string
 	// horizon is the oldest step this run keeps; steps older are never inserted. Unexported:
 	// it is an input to the pass, not part of what the pass reports.
@@ -64,8 +65,12 @@ func startResult(ctx context.Context, st *store.Store, sk *skipper, tool string,
 	if err != nil {
 		return res, err
 	}
-	res.Blocker = blocker
-	if rebuild {
+	if store.CarriedBySeveralFiles(tool) {
+		res.Blocker = blocker
+	}
+	// Both kinds of pass read a file whatever its watermark says and can lower a row from it. A
+	// watermark left standing would make the next pass skip a file whose read stopped part way.
+	if rebuild || (sk.full && !store.CarriedBySeveralFiles(tool)) {
 		if err := sk.forget(ctx, st, inputs); err != nil {
 			return res, err
 		}

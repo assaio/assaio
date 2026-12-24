@@ -298,8 +298,7 @@ stale audit can miss a field present on disk for months.</p>
 </tbody>
 </table>
 <p><strong>The field audit is a detector, not documentation.</strong> Repeat it regularly on a current corpus or it
-describes an outdated tool. The audit's Codex section records the measured finding: the code
-deliberately does not read that event because its ids join to nothing.</p>
+describes an outdated tool.</p>
 <h2 id="detection--three-channels-and-a-fourth-that-is-not-automatic">Detection — three channels, and a fourth that is not automatic</h2>
 <ol start="0">
 <li>
@@ -417,7 +416,7 @@ source readable.</li>
 </tr>
 <tr>
 <td>renames <code>tool_calls</code></td>
-<td><strong>nothing.</strong> The corpus holds 26 tool calls across 500 conversations, which is far too sparse to form a baseline any share could be judged against. Stated here rather than guarded, because a canary computed from 26 observations is not evidence.</td>
+<td><strong>nothing.</strong> The 500 conversations captured 2026-09-02 held only 26 tool calls. On the maintainer's logs on 2026-12-24, 15,240 transcripts held 6,263 calls. No canary compares a source's tool-call count with its own history. A rename would leave Antigravity CLI showing 0 tool calls without warning.</td>
 </tr>
 </tbody>
 </table>

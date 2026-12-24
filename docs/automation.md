@@ -146,22 +146,29 @@ records a turn's failed tool calls on a later transcript line. An end-of-turn in
 record zero errors before that line arrives. Since v0.4, a re-read raises those stored columns
 (`B68`), so `friction` can include the later errors.
 
-An ordinary pass, including one started by a hook, never lowers a stored activity count, so a read
-in the middle of a write is safe. It can raise counts and update step rows. For Claude Code it can
-fill in a missing name and move a time earlier, never later. A corrected name waits for a rebuild.
-Names include the model, project, entrypoint, branch, skill, sub-agent type and cache-miss reason.
-Only a rebuild can lower stored counts of lines, edits, tool calls or compactions. It must read
-every transcript the store knows about for that source that is still on disk. This lets a corrected
-rule replace an older, higher figure.
+A hook or scheduled `backfill` can safely read any source during a write. No pass lowers token counts.
+Activity counts cover changed lines, edits, tool calls and their split by purpose, tool errors, denials,
+compactions and rework. Ordinary passes can update step rows. Several Claude Code transcripts can
+carry one turn. An ordinary pass can raise Claude Code counts, fill in missing names and move times
+earlier, never later. Names include the model, project, entrypoint, branch, skill, sub-agent type and
+cache-miss reason. Only a rebuild can lower Claude Code activity counts or reliably correct names.
+It must read every known Claude Code transcript still on disk so a corrected rule can replace a higher
+figure. For Codex CLI, Gemini CLI, GitHub Copilot CLI, Cline and Antigravity CLI, one file holds each
+turn. Any re-read replaces its counts, names and time. Counts can fall if the file or parser changes.
+A file is read again only if it changes, on a build's first pass or with `--full`. A mid-turn Codex
+read puts activity after the last token count on the last closed turn. The next read after the turn
+closes moves that activity to its own row. Expect `backfill` to report the earlier row under
+`restated-down=`. For exec parser plugins, the first write wins and later passes leave counts alone.
 
 `backfill` attempts a rebuild with `--full` or when the store has no record of this build reading
-any input from that source. Only an attempted rebuild blocked by an unread transcript prints a
-note. It names one such transcript and gives both possible reasons without saying which applies.
-The file is outside the log roots or cannot be opened. List every root under `sources`, make sure
-the files can be opened and run `assaio-agent backfill --full`. If the hook's shell sets
-`CLAUDE_CONFIG_DIR` and another shell does not, list both projects roots under `sources.claude`.
-Until a rebuild reads them all, corrections that lower stored activity counts wait. Any pass that
-stores a sub-agent's own turns removes the aggregate counted alongside them, even without a rebuild.
+any input from that source. Only an attempted Claude Code rebuild blocked by an unread transcript
+prints a note. Other sources do not wait for a rebuild. The note names one unread transcript and
+gives both possible reasons without saying which applies. The file is outside the log roots or
+cannot be opened. List every root under `sources`, make sure the files can be opened and run
+`assaio-agent backfill --full`. If the hook's shell sets `CLAUDE_CONFIG_DIR` and another shell does
+not, list both projects roots under `sources.claude`. Until a rebuild reads them all, corrections
+that lower stored Claude Code activity counts wait. Any pass that stores a sub-agent's own turns
+removes the aggregate counted alongside them, even without a rebuild.
 
 Run the first `backfill` after an upgrade by hand before a hook starts it. It reads every
 transcript again, so it takes longer than a normal hook run. It can print large `restated-down=`

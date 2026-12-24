@@ -2,6 +2,7 @@ package digest
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/assaio/assaio/internal/humanize"
 )
@@ -25,14 +26,26 @@ func movement(m Mover) string {
 // no percentage, so it is named as the start rather than reported as an infinite rise.
 func relative(was, now int64) string { return relativeFloat(float64(was), float64(now)) }
 
+// relativeFloat never rounds a change to nothing: only equal values print "0%", and a change
+// too small to round to a whole percent keeps its direction as "<1%".
 func relativeFloat(was, now float64) string {
 	switch {
 	case was == 0 && now == 0:
 		return "—"
 	case was == 0:
 		return "up from 0"
+	case now == was:
+		return "0%"
 	}
-	return fmt.Sprintf("%+.0f%%", 100*(now-was)/was)
+	change := (now - was) / was
+	pct := math.RoundToEven(100 * change)
+	switch {
+	case pct != 0:
+		return fmt.Sprintf("%+.0f%%", pct)
+	case change > 0:
+		return "+" + humanize.Percent(change)
+	}
+	return "-" + humanize.Percent(-change)
 }
 
 func money(v *float64) string {

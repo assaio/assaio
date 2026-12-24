@@ -36,13 +36,14 @@ func (coverageValidator) Layer() layer.Layer { return layer.Activity } // the sh
 //nolint:gocritic // Input is a small value bundle required by the Validator interface; analyzed once per CLI run, not a hot path.
 func (coverageValidator) Analyze(in Input) Result {
 	r := Result{Name: coverageName, Title: coverageTitle, Describe: coverageDescribe, HowToRead: coverageHowToRead}
+	byTool := tokensByTool(in.Usage)
 	if in.Totals.Tokens == 0 {
 		r.noData("active days", "No usage in this window.")
+		r.Caveats = uncountedCaveats(byTool)
 		return r
 	}
 
-	r.restsOn(activeDays(&in), "active days")
-	byTool := tokensByTool(in.Usage)
+	r.restsOn(tokenDays(&in))
 	activityShare, pricedShare, _ := coverageShares(&in)
 	lineShare := fracOf(capableTokens(byTool, parser.HasLineOutput), in.Totals.Tokens)
 	solid := activityShare >= coverageStrongFloor && pricedShare >= coverageStrongFloor
@@ -64,6 +65,7 @@ func (coverageValidator) Analyze(in Input) Result {
 	r.Bars = toolCoverageBars(byTool, in.Totals.Tokens)
 	r.Takeaway = coverageTakeaway(activityShare, pricedShare, lineShare)
 	r.Caveats = append(r.Caveats, sourceGapCaveats(byTool)...)
+	r.Caveats = append(r.Caveats, uncountedCaveats(byTool)...)
 	return r
 }
 

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -121,5 +122,45 @@ func TestCoverageStaysSilentOnGranularityWhenEverythingIsPerTurn(t *testing.T) {
 		if strings.Contains(f.Label, "turn-level") {
 			t.Fatalf("all-per-turn data needs no granularity figure: %+v", got.Figures)
 		}
+	}
+}
+
+// TestCoverageDrawsNoTokenShareForASourceWithNoCounter: a source that publishes no token counter
+// has no share of the window's tokens, which is not a share of zero. A source that counts tokens
+// and measured none keeps its bar.
+func TestCoverageDrawsNoTokenShareForASourceWithNoCounter(t *testing.T) {
+	counted := store.UsageRow{Day: "2026-07-10", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "web", In: 600, Out: 200}
+	tests := []struct {
+		name string
+		row  store.UsageRow
+		want []Bar
+	}{
+		{
+			"no token counter",
+			store.UsageRow{Day: "2026-07-10", Tool: "agy", ToolCalls: 3},
+			[]Bar{{Label: "claude-code", Value: "100%", Frac: 1}},
+		},
+		{
+			"a measured zero",
+			store.UsageRow{Day: "2026-07-10", Tool: "gemini-cli", Model: "gemini-3-pro"},
+			[]Bar{{Label: "claude-code", Value: "100%", Frac: 1}, {Label: "gemini-cli (cost only)", Value: "0%"}},
+		},
+		{
+			"an undeclared source with tokens",
+			store.UsageRow{Day: "2026-07-10", Tool: "retired", Model: "m", In: 800},
+			[]Bar{{Label: "claude-code", Value: "50%", Frac: 1}, {Label: "retired (cost only)", Value: "50%", Frac: 1}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := BuildInput([]store.UsageRow{counted, tt.row}, nil, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
+			got := mustGet(t, coverageName).Analyze(in)
+			if !slices.Equal(got.Bars, tt.want) {
+				t.Errorf("Bars = %+v, want %+v", got.Bars, tt.want)
+			}
+			if named := caveatNaming(&got, "agy") != ""; named != (tt.row.Tool == "agy") {
+				t.Errorf("Caveats = %q, agy named = %t: a source outside every share is named exactly when it ran", got.Caveats, named)
+			}
+		})
 	}
 }

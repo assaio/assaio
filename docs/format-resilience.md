@@ -56,8 +56,7 @@ The v0.26 re-audit found Codex's `event_msg/item_completed`:
 | Audit that would have found it | the field audit — whose Codex section was taken on 21 rollouts, all of them older than the event |
 
 **The field audit is a detector, not documentation.** Repeat it regularly on a current corpus or it
-describes an outdated tool. The audit's Codex section records the measured finding: the code
-deliberately does not read that event because its ids join to nothing.
+describes an outdated tool.
 
 ## Detection — three channels, and a fourth that is not automatic
 
@@ -130,7 +129,7 @@ Which canaries catch these failures, and which do not:
 | moves or renames `brain/<id>/.system_generated/logs/` | `discovery` — 500 conversations to none |
 | renames `source`, `created_at` or `step_index` | `barren` on a fresh store, `yield` on an existing one: entries still parse as JSON and stop producing records |
 | writes a `created_at` in another format | `skipped` — undatable turns are counted, not silently dropped |
-| renames `tool_calls` | **nothing.** The corpus holds 26 tool calls across 500 conversations, which is far too sparse to form a baseline any share could be judged against. Stated here rather than guarded, because a canary computed from 26 observations is not evidence. |
+| renames `tool_calls` | **nothing.** The 500 conversations captured 2026-09-02 held only 26 tool calls. On the maintainer's logs on 2026-12-24, 15,240 transcripts held 6,263 calls. No canary compares a source's tool-call count with its own history. A rename would leave Antigravity CLI showing 0 tool calls without warning. |
 
 The last row marks the limit. It is why `agy` is `activity-only`, not `standard`: its few figures
 can be checked by eye, and none measures cost.

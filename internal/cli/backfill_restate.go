@@ -25,9 +25,11 @@ func (t *restateTotals) add(r *ingest.Result) {
 func (t *restateTotals) print(cmd *cobra.Command) {
 	if t.lowered > 0 {
 		notef(cmd, "restated-down: %d stored row(s) had a figure lowered by this re-read.\n", t.lowered)
-		noteln(cmd, "  That is what a corrected attribution rule looks like from here, and also what a parser")
-		noteln(cmd, "  regression looks like. If this build did not change how a signal is counted, the drop is")
-		noteln(cmd, "  the thing to explain — the store cannot tell the two apart, which is why it says so.")
+		noteln(cmd, "  The log may have changed since the last read. A common case is a Codex session read mid-turn.")
+		noteln(cmd, "  Activity moved from the earlier row to the turn it belongs to. Nothing was lost in that case.")
+		noteln(cmd, "  The store cannot tell a changed log from a corrected counting rule or a parser regression.")
+		noteln(cmd, "  If no session was open during an earlier read and this version did not change how a signal")
+		noteln(cmd, "  is counted, investigate the drop.")
 	}
 	if c := t.identity; c.Rows > 0 {
 		notef(cmd, "identity-changed: %d stored row(s) got a different model, timestamp, project, entrypoint,\n", c.Rows)

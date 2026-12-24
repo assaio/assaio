@@ -50,6 +50,9 @@ type parseState struct {
 	// addedSoFar tracks AI-added lines per file path across the whole rollout, in memory
 	// only, to detect rework; the file path is never copied onto a Record.
 	addedSoFar map[string]int64
+	// patched holds, per call id, which record a counted patch application came from, in memory
+	// only, so one application reported as both an event and an item is counted once.
+	patched map[string]patchRecord
 	// steps is the second reading of the same scan: the sequence behind the records.
 	steps *stepRecorder
 }
@@ -57,11 +60,11 @@ type parseState struct {
 // Parse reads a Codex rollout (JSONL). token_count events carry cumulative totals, so
 // each record is the delta from the previous event. input_tokens includes cached
 // tokens, so non-cached input and cache-read tokens are stored separately. The model is
-// carried forward from the most recent turn_context. Edit (patch_apply_end), tool-call
-// (function_call/custom_tool_call), and compaction activity is attributed to the record
-// the *next* token_count closes -- it accumulates in pending and is flushed there; any
-// activity trailing the last token_count is flushed onto the last emitted record instead
-// of being dropped (see flushTrailingActivity). Each record is stamped with its own
+// carried forward from the most recent turn_context. Edit (patch_apply_end or a FileChange
+// item), tool-call (function_call/custom_tool_call), and compaction activity is attributed
+// to the record the *next* token_count closes -- it accumulates in pending and is flushed
+// there; any activity trailing the last token_count is flushed onto the last emitted record
+// instead of being dropped (see flushTrailingActivity). Each record is stamped with its own
 // line's timestamp (every rollout line carries one), falling back to the last known
 // timestamp -- session_meta's, until a later line supplies one -- when a line lacks it.
 // skipped counts lines that failed to unmarshal as JSON, one longer than
@@ -82,7 +85,7 @@ func Parse(r io.Reader) ([]usage.Record, int, error) {
 // "completed" -- see stepRecorder.toolCall for why that word is not a success.
 func ParseAll(r io.Reader) ([]usage.Record, []usage.Step, int, error) {
 	sc := parser.NewScanner(r)
-	st := &parseState{addedSoFar: make(map[string]int64), steps: newStepRecorder()}
+	st := &parseState{addedSoFar: make(map[string]int64), patched: make(map[string]patchRecord), steps: newStepRecorder()}
 	for sc.Scan() {
 		raw := sc.Bytes()
 		if len(raw) == 0 {

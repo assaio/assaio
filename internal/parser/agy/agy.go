@@ -143,7 +143,7 @@ func record(conversationID string, at time.Time, stepIndex int) usage.Record {
 func addToolCalls(r *usage.Record, l *line) {
 	var counts parser.ToolCounts
 	for i := range l.ToolCalls {
-		counts.Add(l.ToolCalls[i].Name)
+		counts.AddAntigravity(l.ToolCalls[i].Name)
 	}
 	r.ToolCalls += counts.Total()
 	r.Edits += counts.Writes

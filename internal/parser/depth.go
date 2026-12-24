@@ -173,7 +173,7 @@ var depths = []Depth{
 			"no model name -- the one the vendor keeps sits in an unnamed protobuf field of a live SQLite database, on 218 of 500 captured conversations and several per conversation with nothing to choose between them",
 			"no working directory, so its sessions carry no project and are absent from every per-project figure",
 			"no changed-line, rework or compaction counter",
-			"no ordered step sequence: the transcript is ordered, but the captured corpus holds 26 tool calls across 500 conversations, so there is nothing for the behaviour detectors to read",
+			"no ordered step sequence: the transcript is ordered, but assaio has no step reader for this source, so the behaviour detectors cover none of its sessions",
 			"delegation is unverified rather than absent: the vendor's has_subtrajectory column is false on all 1,975 steps of the captured corpus, which cannot separate 'no sub-agent ran' from 'this build never sets it', so this source claims neither",
 		},
 	},

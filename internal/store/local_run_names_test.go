@@ -105,21 +105,21 @@ func TestANewCarrierIsReportedWhateverItsPlace(t *testing.T) {
 	}
 }
 
-// TestOtherSourcesReplaceTheirNamesInAnyPass: a Cline task that is still running can get a new model
-// name from its sidecar, and only that task's own files carry the turn.
-func TestOtherSourcesReplaceTheirNamesInAnyPass(t *testing.T) {
+// TestOtherSourcesReplaceTheirNamesAndCountersInAnyPass: a Cline task that is still running can get a
+// new model name from its sidecar, and only that task's own files carry the turn.
+func TestOtherSourcesReplaceTheirNamesAndCountersInAnyPass(t *testing.T) {
 	st := openTempStore(t)
 	r := carrier{"s1", 4, 3}.record()
 	r.Tool, r.Model = "cline", "z-model"
 	offerAll(t, st, true, r)
 	r.Model, r.LinesAdded = "a-model", 1
-	if w := offerAll(t, st, false, r); w.Identity.Model != 1 || w.Lowered != 0 {
-		t.Errorf("restated = %+v, want one changed model and nothing lowered", w)
+	if w := offerAll(t, st, false, r); w.Identity.Model != 1 || w.Lowered != 1 {
+		t.Errorf("restated = %+v, want one changed model and one lowered row", w)
 	}
 	if got := readWatched(t, st, "k1").model; got != "a-model" {
 		t.Errorf("model = %q, want the sidecar's current a-model", got)
 	}
-	if _, _, lines := storedTurn(t, st); lines != 3 {
-		t.Errorf("lines = %d, want 3", lines)
+	if _, _, lines := storedTurn(t, st); lines != 1 {
+		t.Errorf("lines = %d, want the re-read's 1", lines)
 	}
 }

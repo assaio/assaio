@@ -11,8 +11,9 @@ import (
 )
 
 // Restated is what one pass's re-reads changed on rows that already existed, first state against
-// last. From the store's side a corrected rule landing and a parser regression look identical, so
-// both are counted rather than left to be inferred from a figure that quietly moved.
+// last. From the store's side a corrected rule landing, activity moving to the turn that closed after
+// it and a parser regression look identical, so all are counted rather than left to be inferred from
+// a figure that quietly moved.
 type Restated struct {
 	// Lowered is rows that ended the pass with an activity figure below the one they began it with.
 	Lowered int

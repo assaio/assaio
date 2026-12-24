@@ -31,6 +31,142 @@ the maintainer's own corpus, the corpus is named beside it.
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-24
+
+<a id="codex-edits-recorded-as-items-read-as-zero"></a>
+
+### Codex edits recorded as items read as zero
+
+*Corrected in v0.40.1, released 2026-12-24.*
+
+Every release through v0.40.0 read Codex edits only from `patch_apply_end` events. Newer Codex
+builds record a file edit as a `FileChange` item of `item_completed`. Every rollout in that
+format showed 0 edits, 0 lines added, 0 lines removed, 0 rework and no write call or edit step.
+Token counts and cost were right. Codex cost per 100 lines was too high or showed a dash. The
+share of calls that produce was too low. A session that edited files counted as one that did not.
+
+No line failed to parse. Files, records, skipped lines and token totals stayed the same, so no
+canary fired. The v0.26 field audit recorded `item_completed` as deliberately unread. On the
+corpus captured 2026-09-03 it repeated what other records already said. On the maintainer's logs
+examined on 2026-12-24, the first `FileChange` item was dated 2026-09-09. The log format determines
+which rollouts were affected.
+
+On the maintainer's logs on 2026-12-24, 331 of 4,860 Codex rollouts held 7,672 `FileChange` items,
+all `completed`. None of the rollouts held a `patch_apply_end`. A v0.40.0 store held 0 Codex edits
+and 0 changed lines. After one `backfill` it held 7,672 edits, 416,667 lines added, 42,407 lines
+removed and 17,151 rework lines. A separate count of the raw items gave the same 7,672 edits,
+416,667 lines added and 42,407 removed. No source's token total changed. No Claude Code row changed.
+
+assaio now reads `FileChange` like `patch_apply_end`. A `completed` item counts as one edit with
+its lines. `failed` and `declined` each count as an attempt and a tool error with no lines. Neither
+status appeared on the maintainer's logs on 2026-12-24. Other statuses count under `skipped=`.
+An application recorded both ways under one id counts once. An edit inside an `exec` call counts
+as two tool calls, one command and one write, just as it did with `patch_apply_end`.
+
+Run `backfill` once without flags. The first pass after the upgrade reads every rollout still on
+disk and raises the stored counts. Rows whose rollout was deleted stay at 0. Edit steps return
+only within `trace.horizon_days` (30 days by default). On the maintainer's logs on 2026-12-24,
+418 edit steps returned. `backfill` prints a large `steps-changed=` once. If you share data with
+a team, then run `sync` once with a `--since` that covers the history the team reads.
+
+<a id="antigravity-writes-and-searches-were-counted-as-other"></a>
+
+### Antigravity writes and searches were counted as "other"
+
+*Corrected in v0.40.1, released 2026-12-24.*
+
+Since v0.25.0, when assaio added Antigravity CLI, `search_web` counted as 0 searches and
+`write_file` and `edit_file` counted as 0 writes and 0 edits. For this source each write call
+counts as an edit. All three names were missing from the fixed list that assigns calls a purpose,
+so they counted as "other". The total number of calls was right.
+
+All sources share the list. Its Antigravity names came from 500 conversations captured 2026-09-02.
+They held just three tool names, `run_command`, `write_to_file` and `finish`.
+
+On the maintainer's logs on 2026-12-24, 15,240 transcripts held 6,263 calls. The counts were
+`run_command` 3,064, `read_file` 1,378, `finish` 1,055, `search_web` 512, `write_file` 123,
+`manage_task` 84, `edit_file` 22, `update_steps` 20, `invoke_subagent` 4 and `run_workflow` 1.
+A v0.40.0 store built from those logs held 0 searches, 0 writes and 0 edits. After one `backfill`
+it held 512 searches, 145 writes, 145 edits and 657 fewer "other" calls. The total stayed 6,263.
+
+`search_web` now counts as a search. `write_file` and `edit_file` count as writes. These three
+names are classed this way only for Antigravity CLI, so a tool of the same name that a server
+exposes to another source stays in "other". An edit means a write call was made. Its success is
+unknown. `finish`, `manage_task`, `update_steps`, `invoke_subagent` and `run_workflow` stay in
+"other".
+
+Run `backfill` once. The first pass after the upgrade reads every transcript still on disk and
+corrects its rows. `backfill` reports them under `restated-down=` because the "other" count falls.
+Rows whose transcript was deleted stay as they were.
+
+<a id="a-re-read-counted-activity-twice"></a>
+
+### A re-read counted activity twice
+
+*Corrected in v0.40.1, released 2026-12-24.*
+
+Only v0.40.0, released 2026-12-24, kept the larger of the stored and re-read activity counts in
+each column for every source on an ordinary pass. Only a rebuild could lower a count. Earlier
+releases replaced the counts on every re-read. Several Claude Code transcripts can carry one
+turn, and a pass can find a copy that stops early. For every other built-in source, one file
+holds the whole row for a turn.
+
+Codex writes a token count when a turn closes. assaio puts activity after the last token count
+on the last closed turn until the next turn closes. In v0.40.0 a re-read kept that activity on
+the earlier row and counted it again on the next. In a constructed rollout, one tool call and
+one edit of 3 lines followed the last token count. After a read before the turn closed and another
+afterwards, both rows held the calls, the edit and its 3 lines. This doubled the calls and, for
+`patch_apply_end` edits, the edits and lines. It required a pass during an open session, such as
+a hook or scheduled `backfill`. The number of stored rows affected was not measured.
+
+The same rule would have counted a reclassified call under both purposes on an ordinary pass.
+This release changes the class of three Antigravity tool names. In a test, 3 calls stored as
+1 command and 2 "other" became 1 search, 1 command, 1 write and 2 "other", a split of 5 for
+3 calls. A team server rejects the whole push if a row's split does not sum to its tool calls.
+This case was caught before release. No released build produced such a row in a v0.40.0 store
+because v0.40.0 changed no class.
+For every built-in source except Claude Code, the first read of a turn in any pass now replaces
+its activity counts together. Token counts never fall. Claude Code rows are unchanged. The rule
+in [A second transcript lowered a stored turn's activity counts](#a-second-transcript-lowered-a-stored-turn),
+"Only a rebuild can now lower an activity count.", applies only to Claude Code. The v0.40.0 entry
+stands as published. `backfill` prints its note about a blocked rebuild only for Claude Code.
+
+As before v0.40.0, a backup or synced folder under a second log root can hold a copy of the same
+turns (`B253`). Except for Claude Code, a pass that reads only a shorter copy lowers the row to
+that copy's counts. `backfill` reports it under `restated-down=`. A pass that reads both files,
+such as `backfill --full`, keeps the larger counts. On the maintainer's logs on 2026-12-24, no
+two of 4,861 Codex rollouts shared a first line, so none had such a copy.
+
+Run `backfill` once. The first pass after the upgrade reads every log still on disk and corrects
+rows doubled under v0.40.0. Rows whose rollout was deleted stay doubled. An ordinary pass can
+print `restated-down=` for a Codex session read mid-turn. The activity moved from the earlier
+row to the turn it belongs to.
+
+<a id="a-source-with-no-token-counter-was-drawn-at-zero"></a>
+
+### A source with no token counter was drawn at zero
+
+*Corrected in v0.40.1, released 2026-12-24.*
+
+Since v0.25.0, when assaio added Antigravity CLI (`agy`), two `analyze` verdicts showed a zero
+in windows that included its sessions. Coverage drew a token-share bar `agy (cost only): 0%`.
+Model-fit grouped its rows under an empty model name and listed `(unknown): 0 tokens`. Antigravity
+CLI records activity but has no token counter or cost figure. The v0.40.0 correction
+[An absent figure was printed as zero](#an-absent-figure-was-printed-as-zero) missed both rows.
+
+Both verdicts counted days with only Antigravity sessions towards confidence. So did
+`cache-hygiene`, `subscription-fit` and `reasoning-share`. One day of counted tokens and two days
+of Antigravity sessions showed as 3 active days, enough to label shares based on one day "high".
+
+Coverage and model-fit now omit both rows. Each verdict names every source in the window without a
+token counter in a caveat. A model keeps its row if a source with a counter actually counted zero
+tokens. Confidence for all five verdicts counts only days with token data.
+
+In a window with only sources that have no token counter, several verdicts still say "No usage
+in this window." That is false and is recorded as `B248`.
+
+Run `analyze` again. Nothing stored was wrong.
+
 ## [0.40.0] - 2026-12-24
 
 <a id="survival-said-unreadable-files-were-outside-the-rate"></a>

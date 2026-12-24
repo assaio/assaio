@@ -206,18 +206,23 @@ has already parsed. Stored state uses the build's identity, which stays constant
 rebuilding the binary does not re-read every file. Released binaries invalidate that state
 automatically. Development builds do not. Use <code>--full</code> to see parser changes.</p>
 <ul>
-<li>Any pass can complete a row. Only a rebuild can lower a stored activity count (lines, edits, tool
-calls, compactions and the like), so a parser fix that lowers a count needs a rebuild to reach
-stored rows. This applies to in-tree parsers. A rebuild never lowers counts on exec parser plugin
-rows. No pass ever lowers token counts.</li>
+<li>For every built-in parser except Claude Code's, any re-read applies fixes that raise or lower activity
+counts. Each turn comes from one file. A file change, a build's first pass or <code>--full</code> triggers a
+re-read that replaces counts, names and time. After a mid-turn Codex read, <code>backfill</code> can report
+<code>restated-down=</code> as activity moves to its own turn. Claude Code transcripts can repeat a turn.
+Ordinary passes can raise counts, fill missing names and move times earlier. Only a rebuild can lower
+Claude Code counts or reliably correct names. It must open every input and cover all known logs on disk.
+Exec parser plugin rows keep the first write. No pass lowers token counts for any source.</li>
 <li><code>backfill</code> attempts a rebuild with <code>--full</code> or when the store has no record of this build reading
 any input from that source, as on the first <code>backfill</code> after an upgrade. To rebuild the source,
 every input must open and the pass must include every input for that tool that the store has read
 and that is still on disk.</li>
-<li>Only an attempted rebuild blocked by an unread transcript prints a note on stderr. It names one
-such transcript and gives both possible reasons without saying which applies. The file is outside
-the log roots or cannot be opened. List every root under <code>sources</code>, make sure the files can be
-opened and run <code>assaio-agent backfill --full</code> again.</li>
+<li><code>backfill</code> prints a note on stderr only when an unread transcript blocks a Claude Code rebuild.
+Only Claude Code rows wait for a rebuild because several transcripts can carry one turn. For every
+other in-tree source, a re-read replaces the row in any pass, so a blocked rebuild delays nothing.
+The note names one unread transcript and gives both possible reasons without saying which applies.
+The file is outside the log roots or cannot be opened. List every root under <code>sources</code>, make sure
+the files can be opened and run <code>assaio-agent backfill --full</code> again.</li>
 <li>If you alternate between two Claude Code config roots, a correction that lowers a stored activity
 count waits until you list both projects roots under <code>sources.claude</code> and run <code>backfill --full</code>.
 Any pass that stores a sub-agent's own turns removes the aggregate counted alongside them, even
@@ -446,7 +451,8 @@ store line content.</p>
 <p><strong>Claude Code and Codex currently populate the full set: <code>LinesAdded</code>, <code>LinesRemoved</code>, <code>Edits</code>,
 <code>ToolCalls</code>, <code>Compactions</code>, and <code>ReworkLines</code>.</strong> Copilot CLI provides only the two per-session line
 counts. Claude Code uses structured edit results, sub-agent tool stats, and compaction-boundary
-lines; Codex uses <code>patch_apply_end</code> diffs, function/custom tool-call events, and <code>compacted</code> events.
+lines; Codex uses file-edit diffs recorded in a <code>patch_apply_end</code> event or, in newer builds, a
+<code>FileChange</code> item of <code>item_completed</code>, function/custom tool-call events, and <code>compacted</code> events.
 Both use <a href="https://github.com/assaio/assaio/blob/main/internal/parser/rework.go"><code>internal/parser.Rework</code></a> to detect rework. Only Claude
 Code populates <code>Rejected</code>: Codex rollout logs do not expose tool-use denials the same way. Gemini
 and Cline report token usage but leave all activity fields at <code>0</code>, so they add cost but no line

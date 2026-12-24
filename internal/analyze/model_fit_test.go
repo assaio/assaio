@@ -3,6 +3,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,5 +114,63 @@ func TestModelFitTierLinesComeOnlyFromTheirOwnModel(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(got.Caveats, "\n"), "leaves out 58% of tiered tokens") {
 		t.Errorf("Caveats = %q, want the left-out tiered tokens stated", got.Caveats)
+	}
+}
+
+// TestModelFitListsOnlyModelsWhoseTokensWereCounted: the list ranks models by tokens, so usage from
+// a source with no token counter has no place in it, while a counted zero does. The withheld usage
+// stays in ByModel, and its days are not evidence for a share of tokens.
+func TestModelFitListsOnlyModelsWhoseTokensWereCounted(t *testing.T) {
+	uncounted := store.UsageRow{Day: "2026-07-11", Tool: "agy", ToolCalls: 2}
+	counted := store.UsageRow{Day: "2026-07-12", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "p", In: 900, Out: 100}
+	tests := []struct {
+		name string
+		rows []store.UsageRow
+		want []string
+		days int
+	}{
+		{"beside a counted model", []store.UsageRow{uncounted, counted}, []string{"claude-sonnet-4-5: 1.0K tokens"}, 1},
+		{
+			"a counted zero",
+			[]store.UsageRow{counted, {Day: "2026-07-12", Tool: "claude-code", Model: "<synthetic>"}},
+			[]string{"claude-sonnet-4-5: 1.0K tokens", "<synthetic>: 0 tokens"},
+			1,
+		},
+		{
+			"an unnamed model a counting source also ran",
+			[]store.UsageRow{uncounted, counted, {Day: "2026-07-12", Tool: "codex", In: 500}},
+			[]string{"claude-sonnet-4-5: 1.0K tokens", "(unknown): 500 tokens"},
+			1,
+		},
+		{
+			"a model only an undeclared source ran, with tokens",
+			[]store.UsageRow{counted, {Day: "2026-07-13", Tool: "retired", Model: "elder-1", In: 40}},
+			[]string{"claude-sonnet-4-5: 1.0K tokens", "elder-1: 40 tokens"},
+			2,
+		},
+		{"nothing counted", []store.UsageRow{uncounted}, nil, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := BuildInput(tt.rows, nil, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
+			got := mustGet(t, modelFitName).Analyze(in)
+			var bars []string
+			for _, b := range got.Bars {
+				bars = append(bars, b.Label+": "+b.Value)
+			}
+			if !slices.Equal(bars, tt.want) || (got.Bars == nil) != (tt.want == nil) {
+				t.Errorf("Bars = %q, want %q", bars, tt.want)
+			}
+			if got.Confidence.Samples != tt.days {
+				t.Errorf("Samples = %d, want %d days with counted tokens", got.Confidence.Samples, tt.days)
+			}
+			models := map[string]bool{}
+			for i := range tt.rows {
+				models[tt.rows[i].Model] = true
+			}
+			if len(in.ByModel) != len(models) {
+				t.Errorf("ByModel = %+v, want every model that ran", in.ByModel)
+			}
+		})
 	}
 }

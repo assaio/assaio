@@ -1069,17 +1069,16 @@ file-size norm.
   alone forms the dedupe key. Before v0.40 the canary flagged 6 of 192,277 records (0.003%) on
   one store. On 2026-09-27, 70 message ids in that store's transcripts appeared in more than
   one file. Of those, 19 had different timestamps.
-  Since v0.40, `backfill` rebuilds each turn from disk on `--full` or a new build's first run
-  over a source, provided the run covers every log of that source. The largest count wins
-  regardless of file order. Other runs never lower a count. A repeated `backfill --full` over
-  unchanged transcripts reports no restatement.
-  The key still says nothing about which file supplied a value. A rebuild can lower a row if
-  the complete transcript is gone and only a cut copy remains. A stored step takes its values
-  from the last file read. A row keeps the session id of the first file that carried it.
-  Two names for one turn resolve by sort order, a stable but arbitrary choice. Decide which
-  file is authoritative for a message that appears in both. The key probably needs to include
-  the scope in which the message was read, which would require restating stored rows. The
-  regression test is that the canary stays at zero on repeated full reads.
+  Since v0.40, `backfill` rebuilds each turn from disk on `--full` or a new build's first run over
+  a source, provided the run covers every log of that source. The largest count wins regardless
+  of file order. A repeated `backfill --full` over unchanged transcripts reports no restatement.
+  The key still says nothing about which file supplied a value. A rebuild can lower a row if the
+  complete transcript is gone and only a cut copy remains. A stored step takes its values from
+  the last file read. A row keeps the session id of the first file that carried it. Two names
+  for one turn resolve by sort order, a stable but arbitrary choice. Decide which file is
+  authoritative for a message that appears in both. The key probably needs to include the scope
+  in which the message was read, which would require restating stored rows. The regression test
+  is that the canary stays at zero on repeated full reads.
 
 - [ ] **B185 · give the withdrawn verdicts a line derived from your own history** — L · both —
   v0.24 withdrew the good/bad call from fourteen metrics because their thresholds were numbers
@@ -1252,19 +1251,14 @@ contract or a retention rule, needs a separate decision or lacks the real captur
   Determine whether the store alone can prove either double count or whether the affected rows
   can only be counted and disclosed. Guessing could delete a real record.
 
-- [ ] **B242 · a rebuild can be blocked for the wrong reason or go unnoticed** — M · solo —
-  `backfill` can lower a stored figure only on a rebuild. The run must cover every log the
-  store has read for that source that is still on disk. Otherwise a note names the blocking
-  file. Four cases remain open.
-  A root once read through a symlink blocks later `backfill --full` runs until both spellings
-  appear under `sources`. Compare resolved paths instead of path strings.
-  Only the blocked run prints the note. A scheduled run that discards output loses it. Keep
-  the blocked state so `doctor` can show it. `B219` covers the same gap for restate counts.
-  A Cline task directory that has lost `ui_messages.json` blocks one `--full` run. Neither
-  reason in the note applies. The directory is within the searched roots and can be opened.
-  Give the missing file its own reason.
-  If two backfills overlap and one is killed partway through, what the store records as read
-  is unsettled. Decide whether backfills may overlap.
+- [ ] **B242 · a rebuild can be blocked for the wrong reason or go unnoticed** — M · solo — The
+  run must cover every log the store has read for that source that is still on disk. Otherwise a
+  note names the blocking file. A root once read through a symlink blocks later `backfill
+  --full` runs until both spellings appear under `sources`. Compare resolved paths instead of
+  path strings. Only the blocked run prints the note. A scheduled run that discards output loses
+  it. Keep the blocked state so `doctor` can show it. `B219` covers the same gap for restate
+  counts. If two backfills overlap and one is killed partway through, what the store records as
+  read is unsettled. Decide whether backfills may overlap.
 
 - [ ] **B243 · some doubled compaction steps go undetected** — S/M · solo — migration 0017
   removes a Claude Code compaction step that directly follows another in the same session.
@@ -1289,6 +1283,58 @@ contract or a retention rule, needs a separate decision or lacks the real captur
   reads "0.0x", implying no usage. `humanize.USD` already prints a positive amount below half
   a cent as "<0.01". Use the same rule for small positive ratios everywhere the figure appears.
   The `share` card quotes the published string.
+
+- [ ] **B248 · a window with only an uncounted source reads "No usage"** — S · solo — In a window
+  with only Antigravity CLI sessions, four `analyze` verdicts say "No usage in this window." They
+  are `coverage`, `cache-hygiene`, `concentration` and `subscription-fit`. `reasoning-share` says
+  "No output tokens in this window." There was usage. No source counted its tokens. `burn-anomaly`
+  already tells the two cases apart. Other verdicts say "No usage" only for a window with no rows.
+  Give each of the five a message for a window without token counters and omit the zero count of
+  active days.
+
+- [ ] **B249 · Codex item records the parser does not read** — M · solo — Newer Codex builds write
+  turns as `item_completed` records. assaio reads only `FileChange`. On the maintainer's logs on
+  2026-12-24 it skipped 105,221 `CommandExecution` items (8,721 `failed`, 8,698 of them with a non-zero
+  `exit_code` and 23 with none, and 96,500 `completed`, all with `exit_code` 0), 828 `McpToolCall`,
+  2,651 `ImageView` and `token_usage_record` lines with per-turn and per-thread usage including
+  `cache_write_input_tokens`. Uncounted command failures keep Codex out of `friction`. MCP calls and
+  image views inside `exec` have no separate counts. `move_path` is an ordinary edit. Count `declined`
+  as a denial instead of a failure. assaio ignores a call's `namespace`. A server tool with a bare
+  name in the shared table (`edit`, `write`, `read_file`, `fetch`, `search`) counts as Codex's own.
+  A write hides a patch in the same turn from the tool-call count and edit steps. On the maintainer's
+  logs on 2026-12-24 none of 6,946 namespaced calls had a listed name. Repeat the 2026-09-03 field audit
+  in `docs/extending/source-fields.md` on current logs. Check each type for a join that avoids double counting.
+
+- [ ] **B250 · `share --format text` ignores `--output`** — S · solo — `share --format text
+  --output card.txt` prints to the terminal, creates no file and exits 0. `--help` describes
+  `--output` as the preview output path. Nothing says the flag was ignored. A script expecting
+  the file gets neither a file nor an error. Write the text to the named file or reject the two
+  flags together with an error explaining why.
+
+- [ ] **B251 · `skipped=` names no file** — S · solo — `backfill` prints `skipped=5` for a source
+  without naming the files or explaining why it skipped each line. A line may be invalid JSON,
+  exceed the 16 MiB limit or hold a record the parser recognised but could not read. A skipped
+  line may mean missing usage. On one corpus all five lines exceeded 16 MiB. Finding them took
+  a manual scan of 4,860 files. Name the files and give the reason under a flag or in `doctor`.
+  Never print the contents of the line.
+
+- [ ] **B252 · model lists carry rows that are not a model's usage** — S · both — The `model-fit`
+  verdict lists `<synthetic>: 0 tokens`. Claude Code uses that id on locally generated turns with
+  a usage block of zeros. The zero was counted, but no model ran. The `share` card already drops
+  models with no tokens. Omit them from `model-fit` or explain what they are. Metric plugins also
+  receive an empty model name and `tokens: 0` for a source without a token counter. Nothing marks
+  that zero as an absence. The wire format is frozen at v1.0. Plan an explicit field addition to
+  distinguish an uncounted model from a counted zero in the plugin input.
+
+- [ ] **B253 · a copy of a log under a second root can lower a stored row** — S · solo — Except
+  for Claude Code, a re-read replaces a turn's activity counts. A backup or synced copy has the same
+  turns. If only a shorter copy is new or changed, only it is read. Counts fall and `backfill` reports
+  this only under `restated-down=`. Reading both files (`backfill --full`) restores the larger counts
+  per row. That rule can leave trailing activity on two rows when one pass reads a mid-turn copy and
+  the original after the turn closes. On the maintainer's logs on 2026-12-24, no two of 4,861 Codex
+  rollouts shared a first line. Releases before v0.40.0 behaved as today. v0.40.0 hid this by never
+  lowering counts outside a rebuild and doubled other activity. Track which file last set each row.
+  Outside a rebuild, never lower a row from a different file.
 
 ## Refusals (will not build, regardless of demand)
 
