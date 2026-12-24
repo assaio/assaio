@@ -11,8 +11,18 @@ import (
 const (
 	subscriptionName      = "subscription-fit"
 	subscriptionTitle     = "Subscription Fit"
-	subscriptionDescribe  = "Whether a flat monthly plan (Claude Max/Pro, ChatGPT Plus/Pro) pays off vs API pay-as-you-go, from your configured plan cost."
-	subscriptionHowToRead = "This projects your API-equivalent cost onto a calendar month -- across the days the projection rests on, not only the days you worked -- and compares it against the flat plan price you configured. A high multiple means the plan is a bargain at your volume; below 1x means API pay-as-you-go might be cheaper. The API figure is an estimate at public prices, not your actual bill."
+	subscriptionDescribe  = "This compares the estimated cost of 30 calendar days of usage at public API prices with the monthly plan price you configured."
+	subscriptionHowToRead = "assaio projects this window's API-equivalent cost to 30 calendar days -- including idle days -- and divides it by the configured plan price. Above 1x, the estimated monthly API cost is above the plan price. Below 1x, the estimate is lower. The API figure uses public pay-as-you-go prices and is not a bill. Neither side gets a better grade. The log cannot show what you would have used without the plan."
+)
+
+// UsagePerPlanLabel names the figure Subscription Fit exists for, a ratio of two prices.
+const UsagePerPlanLabel = "usage / plan price"
+
+// The two sides of the plan price. Both reads are neutral: more usage per plan dollar is neither
+// a better nor a worse window, so nothing may rank, promote or colour on the side.
+const (
+	AbovePlanLabel = "ABOVE PLAN"
+	BelowPlanLabel = "BELOW PLAN"
 )
 
 // planUnsetRead is the neutral faceplate shown when usage exists but no plan cost is
@@ -21,10 +31,9 @@ var planUnsetRead = Read{Key: "neutral", Label: "SET PLAN"}
 
 func init() { Register(subscriptionValidator{}) }
 
-// subscriptionValidator answers "is my flat subscription worth it?" by comparing the
-// window's API-equivalent estimate (projected to a month) against the configured plan cost.
-// It is the honest resolution to the estimate-vs-bill gap: a subscription user's
-// API-equivalent $ is meaningless as a spend figure but very meaningful as plan value.
+// subscriptionValidator compares the window's API-equivalent estimate (projected to a month)
+// with the configured plan cost. It states their ratio and nothing further: what the usage
+// would have cost another way is a counterfactual, so the ratio is neither a saving nor a return.
 type subscriptionValidator struct{}
 
 func (subscriptionValidator) Name() string       { return subscriptionName }
@@ -50,7 +59,7 @@ func (subscriptionValidator) Analyze(in Input) Result {
 		if priced {
 			r.Figures = []Figure{{Label: "API-equivalent", Value: "~$" + humanize.USD(apiMonthly) + "/mo", Note: "projected estimate"}}
 		}
-		r.Takeaway = "Set config.pricing.monthly_subscription_cost to see whether your flat plan beats API pricing at this volume."
+		r.Takeaway = "Set config.pricing.monthly_subscription_cost to compare your flat plan's price with this window's usage at API prices."
 		r.Caveats = []string{"The API-equivalent $ is an estimate at public pay-as-you-go prices, not your actual bill."}
 		return r
 	}
@@ -64,32 +73,29 @@ func (subscriptionValidator) Analyze(in Input) Result {
 	}
 
 	multiple := apiMonthly / in.PlanMonthlyCost
-	payingOff := multiple >= 1
-	r.Read = readFor(payingOff, "Paying off")
-	r.Purity = clamp01(multiple / 2)
+	_, pricedShare, _ := coverageShares(&in)
+	r.Read = planRead(multiple, pricedShare >= 1)
+	r.Purity = neutralPurity
 	r.Figures = []Figure{
 		{Label: "plan cost", Value: "$" + humanize.USD(in.PlanMonthlyCost) + "/mo", Note: "configured flat rate"},
 		{Label: "API-equivalent", Value: "~$" + humanize.USD(apiMonthly) + "/mo", Note: "projected estimate"},
-		{Label: "value multiple", Value: valueMultiple(multiple), Note: "API-equiv / plan"},
-		{Label: "vs API", Value: signedMoney(apiMonthly-in.PlanMonthlyCost) + "/mo", Note: savingsNote(payingOff)},
+		{Label: UsagePerPlanLabel, Value: planMultiple(multiple), Note: "projected API cost / plan cost"},
 		{
 			Label: "projected from", Value: humanize.Days(ProjectionSpan(&in)),
 			Note: "the span behind the monthly figures",
 		},
 	}
-	r.Takeaway = subscriptionTakeaway(payingOff, multiple)
+	r.Takeaway = subscriptionTakeaway(multiple, pricedShare >= 1)
 	r.Caveats = []string{
 		"The API-equivalent $ is an estimate at public pay-as-you-go prices, not your actual bill.",
-		"Projected onto 30 calendar days from the span this figure actually rests on (below) -- idle days inside it are still days the plan was paid for -- and it excludes any unpriced-model usage.",
+		"The projection uses the span shown under 'projected from' -- idle days included -- to estimate 30 calendar days of usage. It excludes usage of unpriced models. A floor below 1x leaves the comparison open.",
 	}
 	return r
 }
 
-// projectedMonthlyCost scales the window's API-equivalent cost to a month at the observed
-// per-active-day rate, so a sparse or partial window isn't compared against a full month's
-// plan price at face value (which would under-report a heavy-but-recent user). priced is
-// false when nothing in the window had a known price. Same active-day-pace convention as
-// model-fit savings.
+// projectedMonthlyCost scales the window's API-equivalent cost to a month (MonthlyRate), so a
+// partial window isn't compared against a full month's plan price at face value. priced is
+// false when nothing in the window had a known price.
 func projectedMonthlyCost(in *Input) (cost float64, priced bool) {
 	if in.Totals.Cost == nil {
 		return 0, false
@@ -97,35 +103,32 @@ func projectedMonthlyCost(in *Input) (cost float64, priced bool) {
 	return MonthlyRate(*in.Totals.Cost, in), true
 }
 
-func subscriptionTakeaway(payingOff bool, multiple float64) string {
+// planRead names the side of the plan price the ratio falls on. While some usage has no price the
+// cost is a floor, and what is missing can only raise it: above the plan the side stands, below it
+// the side is not known and is not named.
+func planRead(multiple float64, complete bool) Read {
 	switch {
-	case multiple >= 3:
-		return "Your flat plan returns ~" + valueMultiple(multiple) + " its price in API-equivalent usage -- it is paying off handily."
-	case payingOff:
-		return "Your flat plan is worth ~" + valueMultiple(multiple) + " its price in API-equivalent usage -- it pays off."
+	case multiple >= 1:
+		return Read{Key: "neutral", Label: AbovePlanLabel}
+	case !complete:
+		return reportedRead
 	default:
-		return "Your API-equivalent usage is below the plan price this window -- at this volume, API pay-as-you-go could be cheaper."
+		return Read{Key: "neutral", Label: BelowPlanLabel}
 	}
 }
 
-func signedMoney(v float64) string {
-	if v >= 0 {
-		return "+$" + humanize.USD(v)
+func subscriptionTakeaway(multiple float64, complete bool) string {
+	if !complete {
+		return "At public API prices, the priced part of this window's usage projects to about " + planMultiple(multiple) +
+			" the plan price per month. Some usage has no price, so the ratio is a floor."
 	}
-	return "-$" + humanize.USD(-v)
+	return "At public API prices, this window's usage projects to about " + planMultiple(multiple) + " the plan price per month."
 }
 
-// valueMultiple renders the API-equiv/plan ratio: "134x", or "2.3x" below ten.
-func valueMultiple(m float64) string {
+// planMultiple renders the API-equiv/plan ratio: "134x", or "2.3x" below ten.
+func planMultiple(m float64) string {
 	if m >= 10 {
 		return strconv.FormatFloat(m, 'f', 0, 64) + "x"
 	}
 	return strconv.FormatFloat(m, 'f', 1, 64) + "x"
-}
-
-func savingsNote(payingOff bool) string {
-	if payingOff {
-		return "saved vs API"
-	}
-	return "over API cost"
 }

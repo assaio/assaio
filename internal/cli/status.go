@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/assaio/assaio/internal/analyze"
 	"github.com/assaio/assaio/internal/pricing"
 	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
@@ -53,7 +54,7 @@ func runStatus(cmd *cobra.Command, since *string) error {
 	if err != nil {
 		return err
 	}
-	cmd.Printf("store: %s\n%d record(s)\n\n", dbPath, n)
+	outf(cmd, "store: %s\n%d record(s)\n\n", dbPath, n)
 	if n == 0 {
 		return emptyStatusHint(cmd)
 	}
@@ -82,6 +83,21 @@ func runStatus(cmd *cobra.Command, since *string) error {
 	if err := report.RenderChurnLine(cmd.OutOrStdout(), report.BuildChurn(usageRows)); err != nil {
 		return err
 	}
-	stats := report.BuildSessionStats(sessionRows, time.Now())
-	return report.RenderSessionsBlock(cmd.OutOrStdout(), &stats)
+	scope := analyze.ScopeSessions(sessionRows)
+	stats := report.BuildSessionStats(scope.Counted, time.Now())
+	// The rate analyze publishes: a resumed session runs on more days than the one it started on.
+	if days := scope.ActiveDays(usageRows); days > 0 {
+		stats.SessionsPerActiveDay = float64(stats.Count) / float64(days)
+	}
+	return report.RenderSessionsBlock(cmd.OutOrStdout(), &stats, statusPopulation(&scope))
+}
+
+// statusPopulation states the scope the session line is read over, in the words the analyze
+// verdicts use. A window with no session has no scope to state.
+func statusPopulation(scope *analyze.SessionScope) report.SessionPopulation {
+	p := report.SessionPopulation{Noun: scope.Noun()}
+	if scope.Total() > 0 {
+		p.Scope = scope.Caveat("the session figures")
+	}
+	return p
 }

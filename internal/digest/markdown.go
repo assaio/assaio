@@ -24,16 +24,16 @@ func (d *Digest) Markdown() string {
 	b.WriteString(d.totalsSection())
 	b.WriteString(d.verdictSection())
 	b.WriteString(d.unevaluatedSection())
-	b.WriteString(moverSection("Models, by tokens", d.Models))
-	b.WriteString(moverSection("Projects, by AI-written lines", d.renamed(d.Projects)))
+	b.WriteString(moverSection("Models, by tokens", "tokens", d.Models))
+	b.WriteString(moverSection("Projects, by AI-written lines", "AI-written lines", d.renamed(d.Projects)))
 	b.WriteString(d.caveatSection())
 	return b.String()
 }
 
 // stateLine states the window as it stands, for the run that has nothing to compare to.
 func (d *Digest) stateLine() string {
-	return fmt.Sprintf("This window: %s tokens, %s, %s AI-written lines across %s sessions.",
-		humanize.Count(d.Now.Tokens), money(d.Now.Cost), humanize.Count(d.Now.Lines),
+	return fmt.Sprintf("This window: %s tokens, %s, %s AI-written lines across %s sessions, scripted runs included.",
+		measured(d.Now.TokensCapable, d.Now.Tokens), money(d.Now.Cost), measured(d.Now.LinesCapable, d.Now.Lines),
 		humanize.Int(int64(d.Now.Sessions)))
 }
 
@@ -43,11 +43,12 @@ func (d *Digest) totalsSection() string {
 	b.WriteString("## What moved\n\n")
 	b.WriteString("| | previous | now | change |\n|---|---:|---:|---:|\n")
 	fmt.Fprintf(&b, "| tokens | %s | %s | %s |\n",
-		humanize.Count(p.Tokens), humanize.Count(d.Now.Tokens), relative(p.Tokens, d.Now.Tokens))
+		measured(p.TokensCapable, p.Tokens), measured(d.Now.TokensCapable, d.Now.Tokens),
+		measuredChange(p.TokensCapable, d.Now.TokensCapable, p.Tokens, d.Now.Tokens))
 	fmt.Fprintf(&b, "| AI-written lines *(output)* | %s | %s | %s |\n",
-		digestLines(p.LinesCapable, p.Lines), digestLines(d.Now.LinesCapable, d.Now.Lines),
-		digestLineChange(&d.Now, p))
-	fmt.Fprintf(&b, "| sessions | %s | %s | %s |\n",
+		measured(p.LinesCapable, p.Lines), measured(d.Now.LinesCapable, d.Now.Lines),
+		measuredChange(p.LinesCapable, d.Now.LinesCapable, p.Lines, d.Now.Lines))
+	fmt.Fprintf(&b, "| sessions, scripted runs included | %s | %s | %s |\n",
 		humanize.Int(int64(p.Sessions)), humanize.Int(int64(d.Now.Sessions)),
 		relative(int64(p.Sessions), int64(d.Now.Sessions)))
 	switch {
@@ -112,32 +113,6 @@ func (d *Digest) unevaluatedSection() string {
 	return b.String()
 }
 
-func moverSection(title string, movers []Mover) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "### %s\n\n", title)
-	moved := make([]Mover, 0, len(movers))
-	for _, m := range movers {
-		if m.Delta() != 0 {
-			moved = append(moved, m)
-		}
-	}
-	if len(moved) == 0 {
-		b.WriteString("Nothing moved.\n\n")
-		return b.String()
-	}
-	b.WriteString("| | previous | now | change |\n|---|---:|---:|---:|\n")
-	for i, m := range moved {
-		if i == moversShown {
-			fmt.Fprintf(&b, "\n%s more moved, not shown.\n", humanize.Int(int64(len(moved)-moversShown)))
-			break
-		}
-		fmt.Fprintf(&b, "| %s%s | %s | %s | %s |\n", m.Name, mark(m),
-			humanize.Count(m.Was), humanize.Count(m.Now), relative(m.Was, m.Now))
-	}
-	b.WriteString("\n")
-	return b.String()
-}
-
 // renamed applies the render-time pseudonym, so a project name is hidden in the output
 // without the stored comparison key depending on whether it was hidden.
 func (d *Digest) renamed(movers []Mover) []Mover {
@@ -150,19 +125,6 @@ func (d *Digest) renamed(movers []Mover) []Mover {
 		out[i].Name = d.Pseudonym(out[i].Name)
 	}
 	return out
-}
-
-// mark names the two movements a percentage cannot describe: something that was not there
-// before, and something that stopped appearing entirely.
-func mark(m Mover) string {
-	switch {
-	case m.Appeared:
-		return " *(new)*"
-	case m.Vanished:
-		return " *(gone)*"
-	default:
-		return ""
-	}
 }
 
 func (d *Digest) caveatSection() string {
@@ -179,52 +141,4 @@ func (d *Digest) caveatSection() string {
 		"held. More lines is not better — lines reward greenfield and boilerplate and punish " +
 		"debugging. Nothing here says the code merged, survived or passed review.\n")
 	return b.String()
-}
-
-// relative renders a movement as both its direction and its size. A previous value of zero
-// has no percentage -- "up from nothing" is the honest phrasing, not an infinite rise.
-func relative(was, now int64) string {
-	switch {
-	case was == 0 && now == 0:
-		return "—"
-	case was == 0:
-		return "new"
-	case now == 0:
-		return "gone"
-	}
-	return fmt.Sprintf("%+.0f%%", 100*float64(now-was)/float64(was))
-}
-
-func relativeFloat(was, now float64) string {
-	if was == 0 {
-		if now == 0 {
-			return "—"
-		}
-		return "new"
-	}
-	return fmt.Sprintf("%+.0f%%", 100*(now-was)/was)
-}
-
-func money(v *float64) string {
-	if v == nil {
-		return "—"
-	}
-	return humanize.USDCompact(*v)
-}
-
-// digestLines renders a line total, or a dash when nothing in the window counts lines.
-func digestLines(capable bool, n int64) string {
-	if !capable {
-		return "—"
-	}
-	return humanize.Count(n)
-}
-
-// digestLineChange withholds the movement when either side could not measure lines: a change
-// between two figures, one of which is an absence, is not a change.
-func digestLineChange(now, previous *Snapshot) string {
-	if !now.LinesCapable || !previous.LinesCapable {
-		return "—"
-	}
-	return relative(previous.Lines, now.Lines)
 }

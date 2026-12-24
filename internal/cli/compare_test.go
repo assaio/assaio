@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,85 @@ func TestReportCompareShowsMovers(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Fatalf("report --compare output missing %q:\n%s", want, got)
 		}
+	}
+}
+
+// TestCompareSaysWhenTheStoreIsYoungerThanThePriorWindow: a store that begins inside the prior
+// window held only part of it, so the rise from it is the store's age and is not stated.
+func TestCompareSaysWhenTheStoreIsYoungerThanThePriorWindow(t *testing.T) {
+	tests := []struct {
+		name      string
+		oldestAgo int
+		withheld  bool
+	}{
+		{"history begins inside the prior window", 10, true},
+		{"history begins on its first day", 13, false},
+		{"history reaches past it", 40, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			db := filepath.Join(t.TempDir(), "u.db")
+			now := time.Now().UTC()
+			record := func(key string, daysAgo int, lines int64) usage.Record {
+				return usage.Record{
+					Tool: "claude-code", SessionID: key, Timestamp: now.AddDate(0, 0, -daysAgo), Model: "claude-opus-4-5",
+					InputTokens: 1000, Project: "web", LinesAdded: lines, DedupeKey: key,
+				}
+			}
+			seedStoreAt(t, db, []usage.Record{record("recent", 2, 100), record("oldest", tt.oldestAgo, 10)})
+			for _, command := range []string{"report", "effectiveness"} {
+				got, err := runCLI(t, command, "--db", db, "--since", "7d", "--compare")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if said := strings.Contains(got, "Changes are withheld: this store's history begins"); said != tt.withheld {
+					t.Errorf("%s: withheld = %v, want %v:\n%s", command, said, tt.withheld, got)
+				}
+				if rises := strings.Contains(got, " +"); rises == tt.withheld {
+					t.Errorf("%s: states a rise = %v, want %v:\n%s", command, rises, !tt.withheld, got)
+				}
+			}
+		})
+	}
+}
+
+// TestCompareReadsEachSourcesOwnHistory: months of one source's logs say nothing about how far
+// back another's reach, so a project worked on only with the younger source states no change.
+func TestCompareReadsEachSourcesOwnHistory(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	db := filepath.Join(t.TempDir(), "u.db")
+	now := time.Now().UTC()
+	record := func(tool, project string, daysAgo int) usage.Record {
+		key := tool + project + strconv.Itoa(daysAgo)
+		return usage.Record{
+			Tool: tool, SessionID: key, Timestamp: now.AddDate(0, 0, -daysAgo), Model: "claude-opus-4-5",
+			InputTokens: 1_000_000, Project: project, LinesAdded: 10, DedupeKey: key,
+		}
+	}
+	seedStoreAt(t, db, []usage.Record{
+		record("codex", "older", 90), record("codex", "older", 2), record("claude-code", "younger", 5),
+	})
+	for _, command := range []string{"report", "effectiveness"} {
+		t.Run(command, func(t *testing.T) {
+			got, err := runCLI(t, command, "--db", db, "--since", "7d", "--compare")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for project, rises := range map[string]bool{"older": true, "younger": false} {
+				for _, line := range strings.Split(got, "\n") {
+					if strings.Contains(line, " "+project+" ") && strings.Contains(line, "+") != rises {
+						t.Errorf("%s states a rise = %v, want %v:\n%s", project, !rises, rises, got)
+					}
+				}
+			}
+			since := "claude-code (from " + now.AddDate(0, 0, -5).Format(time.DateOnly) + ")"
+			if strings.Count(got, "Changes are withheld") != 1 || !strings.Contains(got, since) {
+				t.Errorf("want the reason once, naming %q:\n%s", since, got)
+			}
+		})
 	}
 }
 

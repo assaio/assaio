@@ -175,14 +175,14 @@ ul.gaps{margin:.15rem 0 0; padding-left:1.1rem; color:var(--dim)}
     <a class="menu" href="#docs-nav">Menu</a>
   </nav>
 </header>
-<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a class="on" href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#currently-shipped-reads">Currently shipped reads</a></li><li><a href="#four-track-feasibility-matrix">Four-track feasibility matrix</a></li><li><a href="#finite-real-evidence">Finite real evidence</a></li><li><a href="#remaining-b232-gates">Remaining B232 gates</a></li></ul></nav><main class="doc"><h1 id="github-source-feasibility-and-bounded-review-dismissals">GitHub source feasibility and bounded review dismissals</h1>
+<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a class="on" href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/export">Exporting a snapshot of stored records</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#currently-shipped-reads">Currently shipped reads</a></li><li><a href="#four-track-feasibility-matrix">Four-track feasibility matrix</a></li><li><a href="#finite-real-evidence">Finite real evidence</a></li><li><a href="#remaining-b232-gates">Remaining B232 gates</a></li></ul></nav><main class="doc"><h1 id="github-source-feasibility-and-bounded-review-dismissals">GitHub source feasibility and bounded review dismissals</h1>
 <p><code>assaio-agent evidence --github</code> adds raw review-dismissal observations to local delivery evidence.
 They describe a source-stated PR outcome, never an AI session result. Exact review rounds,
 comparable workflow lifetimes and CI rates, authoritative one-parent merge methods and explicit
 PR revert relations remain deferred under B232.</p>
-<p>This guide records a finite source study captured on 2026-10-10. Field availability, observed
-cases and comparable measurement populations are separate questions. A schema capture answers
-only the first.</p>
+<p>This finite source study covers captures from 2026-10-10 and 2026-12-23. The second covers review
+dismissals only. Field availability, observed cases and comparable measurement populations are
+separate questions. A schema capture answers only the first.</p>
 <h2 id="currently-shipped-reads">Currently shipped reads</h2>
 <p>Two fixed GraphQL repository walks run through the user's own <code>gh</code>, ordered by PR <code>updatedAt</code>,
 newest first. <code>--since</code> bounds that update-time walk, not every event's occurrence time. The base
@@ -295,7 +295,7 @@ as shipped above. They do not add requests to <code>evidence --github</code>.</p
 <td>Review transitions / rounds</td>
 <td>GraphQL <code>ReviewDismissedEvent</code>: production fields listed above. <code>pr-timeline.graphql</code> also selected <code>review.state</code> and <code>pullRequestCommit { commit { oid } }</code>; review/request/removal events selected their ids and times.</td>
 <td>A dismissal proves one source-stated transition. Request/removal events describe requests, without collecting the requested person. Production uses only the narrower dismissal projection and its own coverage.</td>
-<td>Three real approved→dismissed cases exist. No real changes_requested dismissal, nullable-review case or population over 100 dismissals was captured. Complete state transitions and authoritative round boundaries remain missing; exact rounds stay withheld.</td>
+<td>Real captures include approved and changes_requested dismissals, null reviews, null review commits and two PRs with more than 100 dismissals (1,240 and 412). Events before the last 100 are unreadable. Complete state transitions and authoritative round boundaries remain missing. Exact rounds stay withheld.</td>
 </tr>
 <tr>
 <td>Comparable CI/workflow lifetime</td>
@@ -375,8 +375,84 @@ allowlist. Reproduction starts with the committed
 </tr>
 </tbody>
 </table>
-<p>All three positives include review id, actual submission time and reviewed commit hash. These
-cases establish approved→dismissed observations, not every possible previous state or join shape.</p>
+<p>All three positives in the first capture were approved→dismissed. Each includes the review id,
+actual submission time and reviewed commit hash.</p>
+<p>The second capture ran from <code>2026-12-23T23:50:49Z</code> to <code>2026-12-23T23:50:54Z</code> using the shipped
+last-100 <a href="https://github.com/assaio/assaio/blob/main/internal/github/testdata/b232/production-dismissals-2.graphql">query</a>. The
+<a href="https://github.com/assaio/assaio/blob/main/internal/github/testdata/b232/production-dismissals-2.json">response</a> covers nine public PRs
+in six repositories chosen for their dismissal cases. The
+<a href="https://github.com/assaio/assaio/blob/main/internal/github/testdata/b232/sampling-counts.json">search tally</a> covers 7,858 PRs in 44
+repositories, ordered by most comments. This finite, non-random search supports no rate.
+The only previous states seen were APPROVED and CHANGES_REQUESTED.</p>
+<table>
+<thead>
+<tr>
+<th>Captured PR</th>
+<th>Previous states of the listed events</th>
+<th>total / filtered / page / listed / previous page</th>
+<th>Listed events with null review / with null review commit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>apache/airflow #16110</td>
+<td>changes_requested</td>
+<td>186 / 1 / 1 / 1 / false</td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>elastic/elasticsearch #102726</td>
+<td>changes_requested</td>
+<td>217 / 3 / 3 / 3 / false</td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>apache/airflow #10956</td>
+<td>changes_requested</td>
+<td>381 / 1 / 1 / 1 / false</td>
+<td>0 / 1</td>
+</tr>
+<tr>
+<td>github/docs #10001</td>
+<td>4 approved</td>
+<td>78 / 4 / 4 / 4 / false</td>
+<td>3 / 0</td>
+</tr>
+<tr>
+<td>MetaMask/metamask-extension #33344</td>
+<td>8 approved, 1 changes_requested</td>
+<td>960 / 9 / 9 / 9 / false</td>
+<td>2 / 0</td>
+</tr>
+<tr>
+<td>vercel/next.js #20428</td>
+<td>3 approved</td>
+<td>839 / 3 / 3 / 3 / false</td>
+<td>1 / 0</td>
+</tr>
+<tr>
+<td>MetaMask/metamask-extension #18017</td>
+<td>99 approved, 1 changes_requested</td>
+<td>3417 / 1240 / 100 / 100 / true</td>
+<td>98 / 2</td>
+</tr>
+<tr>
+<td>MetaMask/metamask-extension #18170</td>
+<td>100 approved</td>
+<td>593 / 412 / 100 / 100 / true</td>
+<td>100 / 0</td>
+</tr>
+<tr>
+<td>flutter/flutter #179874</td>
+<td>7 approved</td>
+<td>387 / 7 / 7 / 7 / false</td>
+<td>0 / 7</td>
+</tr>
+</tbody>
+</table>
+<p>A null review leaves the review id, commit and submission time absent. A null review commit leaves
+only the commit absent. On both PRs with more than 100 selected dismissals, the source states a
+previous page and the read reports truncation. The events before the last 100 remain unknown.</p>
 <p>The study's newest-by-update 30 CLI PRs of all states and separate newest-by-update 30 merged CLI
 PRs each had zero selected dismissal events while other timeline events were present
 (<code>cli-dismissal-root-page1.json</code>, <code>cli-dismissal-merged-root-page1.json</code>). The samples overlap and
@@ -403,17 +479,22 @@ comparability. Synthetic conformance cases remain separate from real source capt
 close any of the real-corpus gaps above. No feature test or release-gate execution is asserted by
 this source study.</p>
 <h2 id="remaining-b232-gates">Remaining B232 gates</h2>
-<p>B232 remains open. Review rounds require authoritative transitions and round boundaries, explicit
-coverage and real cases including changes_requested dismissals, null joins and selected
-truncation beyond 100. Comparable workflow lifetimes require a source that covers lost and
-force-pushed commits, attempts and relevant PR associations, with comparable populations and real
-positive, negative and unknown cases. One-parent merge methods require an authoritative applied
-method source and distinguishable real squash/rebase cases. Revert relations require an explicit
-content-free read-side relation and real original/revert, negative and unknown cases.</p>
-<p>Current review snapshot calculations, offline <code>session-commit/v2</code> and GitHub <code>session-commit/v3</code>
-matching remain unchanged. The addition is reversible by reverting one feature PR; it needs no
-store migration. Published tags remain immutable. See
-<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0024-bounded-github-history.md">ADR 0024</a> and
+<p>B232 remains open. The real cases required for the first gate now include changes_requested
+dismissals, null reviews and more than 100 selected dismissals. That closes the case requirement
+and narrows the gaps in explicit coverage and real positive, negative and unknown conformance cases
+for dismissals alone. Both PRs over 100 show that the read reports truncation. Earlier events
+remain unreadable. The captures establish individual dismissals. Authoritative review transitions
+are still missing and no source states a round boundary.</p>
+<p>Comparable workflow lifetimes require a source that covers lost and force-pushed commits, attempts
+and relevant PR associations, with comparable populations and real positive, negative and unknown
+cases. One-parent merge methods require an authoritative read-side applied method source and
+distinguishable real squash/rebase cases. Revert relations require an explicit content-free
+read-side relation and real original/revert, negative and unknown cases. All three gates remain
+open.</p>
+<p>The dismissal captures changed no current review snapshot calculation or matching rule. The ids
+are now <code>session-commit/v4</code> offline and <code>session-commit/v5</code> with <code>--github</code> because of the separate
+identity decision in <a href="https://github.com/assaio/assaio/blob/main/docs/adr/0026-configured-git-identity.md">ADR 0026</a>. No store migration is needed.
+Published tags remain immutable. See <a href="https://github.com/assaio/assaio/blob/main/docs/adr/0024-bounded-github-history.md">ADR 0024</a> and
 <a href="https://github.com/assaio/assaio/blob/main/docs/adr/0025-bounded-review-dismissals.md">ADR 0025</a>.</p>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="https://assaio.dev/docs/evidence"><span class="dir">Previous</span> Local session-to-commit and delivery evidence</a><a class="next" href="https://assaio.dev/docs/reconcile"><span class="dir">Next</span> Reconciling against the vendor&#39;s own numbers</a></nav></main>
 </div>

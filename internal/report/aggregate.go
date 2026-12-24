@@ -81,13 +81,13 @@ func accumulate(g, r *Row) {
 	g.CacheRead += r.CacheRead
 	g.CacheWrite += r.CacheWrite
 	g.CacheWriteTiered += r.CacheWriteTiered
-	if r.CacheWrite1h != nil {
-		if g.CacheWrite1h == nil {
-			g.CacheWrite1h = new(int64)
-		}
-		*g.CacheWrite1h += *r.CacheWrite1h
-	}
-	g.Reasoning += r.Reasoning
+	g.OutReasoningCounted += r.OutReasoningCounted
+	g.InRecorded = addRecorded(g.InRecorded, r.InRecorded)
+	g.OutRecorded = addRecorded(g.OutRecorded, r.OutRecorded)
+	g.CacheReadRecorded = addRecorded(g.CacheReadRecorded, r.CacheReadRecorded)
+	g.CacheWriteRecorded = addRecorded(g.CacheWriteRecorded, r.CacheWriteRecorded)
+	g.CacheWrite1h = addRecorded(g.CacheWrite1h, r.CacheWrite1h)
+	g.Reasoning = addRecorded(g.Reasoning, r.Reasoning)
 	if r.Priced {
 		if g.Cost == nil {
 			zero := 0.0

@@ -24,6 +24,10 @@ func assumptions(b *Basis, planMonthlyCost float64) []string {
 		report.CostEstimateDisclosure,
 		"Token counts are held exactly as observed. A different model does not emit the same tokens for the " +
 			"same request, so a re-priced total is this window's tokens at another rate -- not a bill anyone would have received.",
+		"The price table lists higher long-context rates for some models. Daily totals in this window omit " +
+			"individual request sizes, so every request is priced at its model's base rate. On either side of " +
+			"the comparison, this understates the cost of requests above that model's long-context threshold. " +
+			"The difference can be too high or too low.",
 	}
 	if planMonthlyCost > 0 {
 		// The reader has told this binary they are on a flat plan. Every delta above is then

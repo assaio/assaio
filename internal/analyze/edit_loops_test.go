@@ -56,7 +56,7 @@ func TestEditLoopsReadsOnlyTheScopeItDeclares(t *testing.T) {
 	if !strings.Contains(figureNote(t, &got, "repeat-edit rate"), "of 11 edits") {
 		t.Errorf("denominator spans more than the declared scope: %+v", got.Figures)
 	}
-	if !hasCaveatContaining(got.Caveats, "excluded from every figure here") {
+	if !hasCaveatContaining(got.Caveats, "contributed to none of these figures") {
 		t.Errorf("no caveat states what the scope left out: %v", got.Caveats)
 	}
 }

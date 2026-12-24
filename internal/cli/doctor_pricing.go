@@ -25,29 +25,29 @@ func unpricedSection(cmd *cobra.Command, c *storeContents, maxShare float64) str
 		// A source that publishes no token counter has nothing to price, and no refreshed
 		// price table will change that. Reporting it as a missing price would send a reader
 		// after a fix that does not exist.
-		cmd.Printf("unpriced:     not priceable — %d row(s) in the last %s come from a source that publishes no token counter\n",
+		outf(cmd, "unpriced:     not priceable — %d row(s) in the last %s come from a source that publishes no token counter\n",
 			u.Rows, c.Window)
 		return ""
 	case u.Rows > 0:
 		// The middle case report and check both print: rows on a model with no price that
 		// carry no token. Collapsing it into "everything is priced" would have this line
 		// contradict the "*" the same store's tables show.
-		cmd.Printf("unpriced:     no tokens — %d row(s) in the last %s are on a model with no price but carry none\n",
+		outf(cmd, "unpriced:     no tokens — %d row(s) in the last %s are on a model with no price but carry none\n",
 			u.Rows, c.Window)
 		return ""
 	default:
-		cmd.Printf("unpriced:     none — every model used in the last %s has a price\n", c.Window)
+		outf(cmd, "unpriced:     none — every model used in the last %s has a price\n", c.Window)
 		return ""
 	}
 	share := humanize.PercentAt(u.Share(), 1)
-	cmd.Printf("unpriced:     %s of the last %s (%s of %s tokens) on %s\n",
+	outf(cmd, "unpriced:     %s of the last %s (%s of %s tokens) on %s\n",
 		share, c.Window, humanize.Count(u.Tokens), humanize.Count(u.Total), modelsPhrase(c.Models))
-	cmd.Println("              Cost excludes them entirely. Upgrade assaio for a refreshed price table.")
+	outln(cmd, "              Cost excludes them entirely. Upgrade assaio for a refreshed price table.")
 	if u.Untokened > 0 {
 		// The two reasons coexist, and only the first switch case above used to be reachable when
 		// they did: a store holding both an unlisted model and a counter-less source printed the
 		// upgrade line alone, which is a fix for part of the gap presented as the fix for all of it.
-		cmd.Printf("              %d of the unpriced row(s) publish no token counter at all, which no refresh changes.\n", u.Untokened)
+		outf(cmd, "              %d of the unpriced row(s) publish no token counter at all, which no refresh changes.\n", u.Untokened)
 	}
 	if maxShare <= 0 || u.Share() <= maxShare {
 		return ""

@@ -33,8 +33,32 @@ when possible.
 
 **While developing a parser, run `assaio-agent backfill --full`.** Ingest skips unchanged inputs it
 has already parsed. Stored state uses the build's identity, which stays constant for local builds so
-rebuilding does not reparse every file. Released binaries invalidate that state automatically;
-development builds do not. Use `--full` to see parser changes.
+rebuilding the binary does not re-read every file. Released binaries invalidate that state
+automatically. Development builds do not. Use `--full` to see parser changes.
+
+- Any pass can complete a row. Only a rebuild can lower a stored activity count (lines, edits, tool
+  calls, compactions and the like), so a parser fix that lowers a count needs a rebuild to reach
+  stored rows. This applies to in-tree parsers. A rebuild never lowers counts on exec parser plugin
+  rows. No pass ever lowers token counts.
+- `backfill` attempts a rebuild with `--full` or when the store has no record of this build reading
+  any input from that source, as on the first `backfill` after an upgrade. To rebuild the source,
+  every input must open and the pass must include every input for that tool that the store has read
+  and that is still on disk.
+- Only an attempted rebuild blocked by an unread transcript prints a note on stderr. It names one
+  such transcript and gives both possible reasons without saying which applies. The file is outside
+  the log roots or cannot be opened. List every root under `sources`, make sure the files can be
+  opened and run `assaio-agent backfill --full` again.
+- If you alternate between two Claude Code config roots, a correction that lowers a stored activity
+  count waits until you list both projects roots under `sources.claude` and run `backfill --full`.
+  Any pass that stores a sub-agent's own turns removes the aggregate counted alongside them, even
+  without a rebuild.
+- `restated-down=`, `identity-changed=` and `steps-changed=` count rows that end the pass different
+  from how they started. A large count on the first `backfill` after an upgrade can mean a corrected
+  rule reached old rows. A parser regression looks the same. The store cannot tell them apart, so
+  you need to know which rule the build changed. A second `--full` over unchanged logs prints none
+  of these counts.
+- If the complete transcript was deleted and only a cut copy remains on disk, a rebuild lowers the
+  row's activity counts to those in the cut copy.
 
 The root for `Discover` can be the built-in default or a team override. This needs no code change;
 see [Custom log-source paths](parser-plugin.md#custom-log-source-paths).
@@ -76,11 +100,13 @@ its data by source. This happened to Copilot CLI between v0.6 and v0.8.
 
 Session logs are live, append-only files that a tool may write while `assaio` reads them. Truncated
 final lines and bad bytes are expected. `Parse` counts each line that fails `json.Unmarshal` in the
-returned `skipped` int and continues, preserving records around it. Lines that parse but contain no
-usage are filtered, not counted as skipped; only unmarshal failures count. Scanner failures such as
-`bufio.ErrTooLong` beyond `parser.MaxLineBytes` affect the file as a whole and return an error with
-context. At the file level, `internal/ingest.Run` counts files it cannot open or parse as `Failed`
-and continues, so one corrupt log does not block the rest of a `backfill`.
+returned `skipped` int and continues, preserving records around it. It filters out lines that parse
+but contain no usage without counting them as skipped. `parser.NewScanner` cuts lines longer than
+`parser.MaxLineBytes` (16 MiB) at that limit. The cut line fails `json.Unmarshal`, so `Parse` skips
+and counts it and the scan continues. The scanner reports an error only if it cannot read the input.
+`Parse` returns that error with context, and it affects the whole file. `internal/ingest.Run` counts
+files it cannot open or parse as `Failed` and continues, so one corrupt log does not block the rest
+of a `backfill`.
 
 ## The `usage.Record` contract
 
@@ -114,7 +140,10 @@ values.
 | `Compactions` | `int64` | Context-compaction events attributed to this record — a context-strain signal. | `0` if the source exposes no compaction/summarization marker. |
 | `ReworkLines` | `int64` | AI-added lines later removed by a subsequent edit to the same file, within one transcript — a rework/thrash proxy. | Computed via the shared [`internal/parser.Rework`](../../internal/parser/rework.go) helper. The file path used to detect it is read transiently and **never** copied onto the record. `0` if unknown. |
 
-Skip records with no token usage; do not emit them with zeros.
+Skip records with no token usage. Do not emit them with zeros. If the source format has no token
+counter at all, emit activity records with the token fields at zero and declare no token signal in
+the source's depth row so figures treat tokens as absent. Antigravity CLI (the activity-only tier)
+is the only such source today.
 
 ### Parsers stay hermetic — project resolution is ingest's job
 
@@ -152,9 +181,14 @@ repeated `backfill` runs safe. This requires **the same file to produce the same
 Derive each `DedupeKey` only from log content, never wall-clock time, random iteration, or map
 ordering.
 
-- Use a stable per-record UUID from the log when available; Claude Code uses the message `uuid`.
-- Otherwise, derive a positional key such as `fmt.Sprintf("%s:%d", sessionID, index)`, where `index`
-  counts emitted records in file order; Codex, Gemini, and Cline do this.
+- Use a stable id for what you count when the log provides one. Claude Code uses the API response
+  id (`message.id`) and falls back to the line `uuid` only when the id is missing. Claude Code
+  writes one line per content block and repeats the response's usage on each line. A key based on
+  the line `uuid` would count the same response several times.
+- Otherwise, combine the session or task id with a position, as in `fmt.Sprintf("%s:%d", sessionID, index)`,
+  where `index` counts emitted records in file order. Codex, Gemini and Cline do this. Codex and
+  Gemini also prefix the key with a fingerprint of the file's first line (`parser.FileFingerprint`)
+  so the same session id in two files does not cause a collision.
 
 Different keys from two parses of the same unchanged file silently double-count on the next
 `backfill`. The golden test below guards against this.
@@ -231,9 +265,10 @@ Connect a finished parser to the CLI in three places.
 3. **Its size** — Measure storage growth on a real corpus before finishing. Compare
    `SELECT name, pgsize FROM dbstat` before and after ingest into a throwaway store. Report size per
    record and per day, and whether a retention rule covers it. `trace.horizon_days` prunes only the
-   step timeline. A source with no steps grows `usage_record` indefinitely; only `clear` followed by
-   `compact` frees space. AGENTS.md requires a bound and cleanup path for every source of growth.
-   SQLite does not shrink on DELETE, so unmeasured growth can fill a disk.
+   step timeline. A source with no steps grows `usage_record` until you run `clear`. `clear --all`
+   frees the space itself. After a narrower `clear`, such as `clear --older-than`, run `compact` to
+   free the space. Every source of growth needs a bound and a cleanup path. SQLite does not shrink
+   the file on DELETE, so unmeasured growth can fill a disk.
 
 ## The intake path: open a connector issue first
 

@@ -110,19 +110,22 @@ Build the differentiating outcome path before expanding the UI or connector coun
   repository is resolved, or recorded as unresolved or ambiguous, before any join across
   repositories. An explicit team mapping of local repositories to shared names (B226) waits for
   the team server's re-push and retention rules.
-- Content-free commit and pull-request observations shipped in v0.36.0 through the user's own
-  `gh` (ADR 0022). v0.37.0 adds B229's bounded review states and current-head
-  check-run/status-context observations, with total and listed counts (ADR 0023). v0.38.0 adds
-  B231's independent bounded suite/run history, eligible reviewed-revision counts, a request-change
-  snapshot share with a full named merged PR denominator, and multi-parent merge identification
-  (ADR 0024). The next bounded increment adds raw source-stated review dismissals with actual
-  event times, nullable review joins and distinct timeline/filter/slice coverage (ADR 0025),
-  preserving current snapshots and matching. B232 remains open for authoritative review
-  transitions/round boundaries, complete comparable workflow lifetimes including lost and
-  force-pushed-away commits, authoritative one-parent applied merge methods and explicit
-  content-free revert relations, each with source coverage, defined populations and real corpora. Comparable PR pipeline CI rates remain
-  withheld. These observations stay local, outside sync and dashboards; an importable contract
-  for other forges remains open.
+- v0.36.0 shipped content-free commit and pull-request observations through the user's own `gh`
+  (ADR 0022). v0.37.0 added bounded review states and current-head check runs and status contexts,
+  with total and listed counts (ADR 0023). v0.38.0 added independent bounded suite/run history,
+  eligible reviewed-revision counts, a request-changes snapshot share over all named merged PRs
+  and multi-parent merge identification (ADR 0024). v0.39.0 added raw review dismissals with actual
+  event times, nullable review joins and separate timeline, filter and slice coverage (ADR 0025).
+  Dismissals leave current snapshots and matching unchanged. v0.40.0 compares commit authors with
+  the clone's configured git `user.email` (ADR 0026). It excludes other addresses unless GitHub
+  landed the commit and never raises confidence. Real captures now cover a dismissed request for
+  changes, a dismissal with a null review and over 100 dismissals on one PR.
+- B232 remains open for authoritative review transitions and round boundaries, complete comparable
+  workflow lifetimes including lost and force-pushed-away commits, authoritative applied merge
+  methods for one-parent merges and explicit content-free revert relations. Each needs source
+  coverage, a defined population and a real corpus. Comparable PR pipeline CI rates remain withheld.
+  Observations stay local, outside sync and dashboards. An importable contract for other forges
+  remains open.
 - Extend the shipped local session→commit slice — already graded by the attribution corpus and
   already reporting coverage, competing candidates and abstention — to shipped changes.
 - Report coverage and competing candidates for every additional join.
@@ -154,16 +157,17 @@ every figure with its scope. First reports arrive through it. It adds no advice 
 
 ### 2B. A public analytical export
 
-Users can already write exec parsers, metrics and rules and script over `report` and
-`analyze` JSON. The untested need is a fuller analytical contract that outside programs can
-rely on. Test it small before building a framework around it.
+Users can write exec parsers, metrics and rules and script over `report` and `analyze` JSON.
+v0.40.0 shipped the first versioned NDJSON snapshot through `export` (`assaio.snapshot/v1`,
+ADR 0027). Its manifest describes source capabilities, measurement layers for each count
+and figure, the cost basis including every cache tier, the price table date, excluded and
+unpriced counts and repository identity. A later snapshot replaces the same window in full,
+so consumers receive corrected rows. Demand outside the project remains untested.
 
-- Ship a versioned NDJSON snapshot with a manifest, source capability, cost basis including
-  every cache tier, price and parser provenance, correction state, excluded and unpriced
-  shares, and repository-identity status (B211); publish its schema and accept/refuse
-  vectors (B06, B99).
-- Carry repository identity (ADR 0019): the snapshot may report it as unresolved or ambiguous;
-  cross-repository totals and graph edges may not join through it.
+- Publish the machine-readable snapshot schema and accept/refuse vectors (B06, B99).
+- Preserve repository identity (ADR 0019). The snapshot reports it as resolved, unresolved
+  or ambiguous. Cross-repository totals and graph edges must never join through unresolved
+  or ambiguous identities.
 - Give plugins typed `denied`, `unavailable` and `failed` states with freshness (B213), then
   optional parser counters beyond tokens, designed against real producers (B212).
 - Prove it with worked examples in Python and DuckDB that use only public contracts (B217).
@@ -198,8 +202,10 @@ Harden `serve` and `sync` only alongside design partners who need the shared loo
 - Retention, deletion, backup and a restore drill.
 - Cached team views and a measured single-node storage/query envelope.
 - TLS deployment guidance and documented failure/recovery procedures.
-- Start team data reuse from a server-side run of the B211 export; an authenticated, bounded
-  HTTP read follows a named consumer, and no HTTP read starts a program (B42).
+- Start team data reuse with a server-side `export` snapshot. Today `export` refuses stores
+  with team member rows. Decide what a member row may carry before adding team support.
+  Add an authenticated, bounded HTTP read once a consumer is named. No HTTP read starts
+  a program (B42).
 
 **Exit:** at least three external teams use the relevant surfaces across two releases; an
 interrupted sync resumes without loss or duplication; a restore drill succeeds; an
@@ -241,9 +247,9 @@ The release decision should use these gates, not feature count:
 | --- | --- | --- |
 | Local usage and cost | pilot-ready, pre-1.0 | external captures confirm source shapes and first-run activation repeats |
 | Local output diagnostics | directional and useful | outcome language never leaks into output-only metrics |
-| Evidence graph | local session→commit candidates and bounded PR/review/head-check/history observations, explicit coverage and eligible snapshot counts; no persisted graph or server delivery analytics | remaining review-round, comparable workflow-lifetime, authoritative merge-method and revert sources and populations pass their conformance corpora |
+| Evidence graph | local session→commit candidates and bounded PR, review, dismissal, head-check and history observations with explicit coverage and eligible snapshot counts. Commits under another git identity than the clone's are excluded unless GitHub landed them, in which case identity is unknown. No persisted graph or server delivery analytics | remaining review-round, comparable workflow-lifetime, authoritative merge-method and revert sources and populations pass their conformance corpora |
 | Recommendations | proposed-only | interventions can be accepted, measured and closed |
-| Public analytical export | aggregated `report` and `analyze` rows and `evidence` results; no versioned snapshot of the stored records | an out-of-tree consumer reproduces totals from a versioned snapshot and repository identity cannot merge silently |
+| Public analytical export | versioned local snapshot of stored records (`export`, `assaio.snapshot/v1`) alongside aggregated `report` and `analyze` rows and `evidence` results. No published machine-readable schema or outside consumer yet | an out-of-tree consumer reproduces totals from the snapshot and distinct repository identities cannot merge silently |
 | Team server | MVP | milestone 4 security, recovery and scale gates pass |
 | Managed cloud | not built | repeated self-hosted demand justifies operating it |
 
@@ -269,7 +275,7 @@ Collect them through explicit pilot feedback; the offline agent does not gain te
 
 [^1]: GitHub, “[GitHub Copilot usage metrics](https://docs.github.com/en/copilot/concepts/copilot-usage-metrics/copilot-metrics),” accessed September 2026.
 [^2]: Anthropic, “[Claude Code usage analytics](https://support.claude.com/en/articles/12157520-claude-code-usage-analytics),” July 2026.
-[^3]: Cursor, “[Analytics](https://docs.cursor.com/account/teams/analytics)” and “[Admin API](https://docs.cursor.com/en/account/teams/admin-api),” accessed September 2026.
+[^3]: Cursor, “[Analytics](https://cursor.com/docs/account/teams/analytics)” and “[Admin API](https://cursor.com/docs/account/teams/admin-api),” accessed December 2026.
 [^4]: OpenAI, “[New usage analytics and updated spend controls for enterprises](https://openai.com/index/chatgpt-enterprise-spend-controls/),” June 2026.
 [^5]: Jellyfish, “[2026 State of Engineering Management Report](https://jellyfish.co/2026-state-of-engineering-management/),” 636 respondents, March 2026 survey.
 [^6]: DORA, “[State of AI-assisted Software Development 2025](https://dora.dev/research/2025/dora-report/),” based on survey responses from nearly 5,000 technology professionals.

@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,9 +29,9 @@ type Options struct {
 }
 
 // input is one discovered file or Cline task directory, carrying the signature that
-// decides whether it still needs parsing. statErr is kept rather than raised: an input
-// assaio cannot stat is always parsed, so the real error surfaces at the parse site with
-// the file's name on it.
+// decides whether it still needs parsing. statErr is kept rather than raised: an input that
+// exists and cannot be stat'ed is always parsed, so the real error surfaces at the parse site
+// with the file's name on it.
 type input struct {
 	path, tool    string
 	size, mtimeNS int64
@@ -53,7 +54,11 @@ func fileInput(path, tool string) input {
 // time inside it, so a change to any file it contains invalidates the whole directory.
 func dirInput(dir, tool string) input {
 	in := input{path: dir, tool: tool}
-	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+	if _, err := os.Stat(dir); err != nil {
+		in.statErr = err
+		return in
+	}
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
@@ -67,9 +72,6 @@ func dirInput(dir, tool string) input {
 		}
 		return nil
 	})
-	if err != nil {
-		in.statErr = err
-	}
 	return in
 }
 
@@ -83,17 +85,26 @@ type skipper struct {
 	ingested []store.IngestEntry
 }
 
-// newSkipper loads the state written by this build. Full skips the load entirely: nothing
-// is known, so every input is parsed.
-func newSkipper(ctx context.Context, st *store.Store, full bool) (*skipper, error) {
-	if full {
-		return &skipper{full: true}, nil
+// signAll signs every path of one source with sign. A path that leads nowhere, such as a dangling
+// symlink, is no input: there is nothing to read, to fail on or to record.
+func signAll(paths []string, tool string, sign func(path, tool string) input) []input {
+	inputs := make([]input, 0, len(paths))
+	for _, path := range paths {
+		if in := sign(path, tool); !errors.Is(in.statErr, fs.ErrNotExist) {
+			inputs = append(inputs, in)
+		}
 	}
+	return inputs
+}
+
+// newSkipper loads the state written by this build. A full pass skips nothing whatever it says, but
+// still needs it to know which watermarks a rebuild has to forget.
+func newSkipper(ctx context.Context, st *store.Store, full bool) (*skipper, error) {
 	known, err := st.IngestState(ctx, buildIdentity())
 	if err != nil {
 		return nil, err
 	}
-	return &skipper{known: known}, nil
+	return &skipper{known: known, full: full}, nil
 }
 
 // skip reports whether in is unchanged since this build last parsed it.

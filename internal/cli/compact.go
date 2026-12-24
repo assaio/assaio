@@ -47,10 +47,10 @@ func runCompact(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	if after.Bytes >= before.Bytes {
-		cmd.Printf("store: %s, nothing to reclaim\n", humanize.Bytes(before.Bytes))
+		outf(cmd, "store: %s after rewrite, no space reclaimed\n", humanize.Bytes(before.Bytes))
 		return nil
 	}
-	cmd.Printf("store: %s -> %s (reclaimed %s)\n",
+	outf(cmd, "store: %s -> %s (reclaimed %s)\n",
 		humanize.Bytes(before.Bytes), humanize.Bytes(after.Bytes),
 		humanize.Bytes(before.Bytes-after.Bytes))
 	return nil

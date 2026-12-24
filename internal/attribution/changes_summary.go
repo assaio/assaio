@@ -26,8 +26,9 @@ type Changes struct {
 	HistoryRead           int         `json:"historyRead"`
 	HistoryBackTo         time.Time   `json:"historyBackTo,omitzero"`
 	CommitListsCut        int         `json:"commitListsCut"`
-	// ListedMadeHere are the listed commits made here that session-commit/v2 does not see: they enlarge
-	// the candidate set, so coverage is comparable only with another session-commit/v3 document.
+	// ListedMadeHere are the listed commits made here that a document built from commits alone does
+	// not see: they enlarge the candidate set, so coverage is comparable only with another document
+	// built with pull-request data.
 	ListedMadeHere     int `json:"listedMadeHere"`
 	ListedNotInReflog  int `json:"listedNotInReflog"`
 	ListedNotLocal     int `json:"listedNotLocal"`

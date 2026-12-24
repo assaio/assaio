@@ -41,11 +41,12 @@ func RenderStatusSummary(w io.Writer, in *Insights) error {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintln(w, statusCaveat); err != nil {
-		return err
+	for _, note := range []string{effLayerNote, statusCaveat, CostEstimateDisclosure} {
+		if _, err := fmt.Fprintln(w, note); err != nil {
+			return err
+		}
 	}
-	_, err := fmt.Fprintln(w, CostEstimateDisclosure)
-	return err
+	return nil
 }
 
 // RenderChurnLine writes the one-line rework/thrash figure: how much AI-added code was
@@ -67,9 +68,9 @@ func RenderChurnLine(w io.Writer, c ChurnStat) error {
 }
 
 func writeInventoryLine(w io.Writer, in *Insights) error {
-	inv := in.Inventory
-	_, err := fmt.Fprintf(w, "%d projects · %d models · %d tools · %d days of history\n\n",
-		inv.Projects, inv.Models, inv.Tools, inv.Days)
+	inv := &in.Inventory
+	_, err := fmt.Fprintf(w, "%s projects · %s models · %d tools · %d days of history\n\n",
+		inv.ProjectCount(), inv.ModelCount(), inv.Tools, inv.Days)
 	return err
 }
 

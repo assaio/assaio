@@ -9,6 +9,7 @@ import (
 
 	"github.com/assaio/assaio/internal/analyze"
 	"github.com/assaio/assaio/internal/i18n"
+	"github.com/assaio/assaio/internal/prose"
 )
 
 //go:embed dashboard.html.tmpl
@@ -19,14 +20,17 @@ var templateSource string
 // renders is already a plain, pre-formatted string on Data or analyze.Result -- see each
 // validator's own formatting in internal/analyze.
 var templateFuncs = template.FuncMap{
-	"pct":            pctString,
-	"prose":          prose,
-	"facets":         facets,
-	"subpathName":    subpathName,
-	"barsApplicable": func(r analyze.Result) bool { return r.Bars != nil },
-	"confidence":     analyze.ConfidenceSummary,
-	"join":           strings.Join,
-	"locale":         func() i18n.Dashboard { return i18n.For("").Dashboard },
+	"pct":                  pctString,
+	"aiLines":              aiLines,
+	"subpathLinesMeasured": SubpathLinesMeasured,
+	"subpathLinesWithheld": subpathLinesWithheld,
+	"prose":                prose.HTML,
+	"facets":               facets,
+	"subpathName":          subpathName,
+	"barsApplicable":       func(r analyze.Result) bool { return r.Bars != nil },
+	"confidence":           analyze.ConfidenceSummary,
+	"join":                 strings.Join,
+	"locale":               func() i18n.Dashboard { return i18n.For("").Dashboard },
 }
 
 var tmpl = template.Must(template.New("dashboard").Funcs(templateFuncs).Parse(templateSource))
@@ -34,11 +38,19 @@ var tmpl = template.Must(template.New("dashboard").Funcs(templateFuncs).Parse(te
 // RenderHTML writes d as a single self-contained HTML page: inline CSS only, no external
 // fonts/scripts/network requests, one small inline theme-toggle script. html/template
 // auto-escapes every field, including project/subpath names sourced from local session
-// logs.
+// logs; prose, the one helper that returns markup, escapes its own input first.
 //
 //nolint:gocritic // Data is caller-constructed and rendered once per command run; by-value matches Build's own return and keeps this the simple entry point its result flows into directly.
 func RenderHTML(w io.Writer, d Data) error {
 	return tmpl.Execute(w, d)
+}
+
+// aiLines renders an AI-line count, "—" when no source behind it records a changed line.
+func aiLines(n int64, measured bool) string {
+	if !measured {
+		return "—"
+	}
+	return strconv.FormatInt(n, 10)
 }
 
 // pctString renders a 0..1 fraction as a one-decimal percent width, e.g. 0.847 -> "84.7"
@@ -57,6 +69,10 @@ func pctString(f float64) string {
 type facetView struct {
 	N int
 	R analyze.Result
+	// Measured is false for a withheld read. Its Purity is a neutral placeholder rather than a
+	// position on the scale, so the page draws no gauge: half would read as a middling result
+	// and an empty track as a bad one.
+	Measured bool
 }
 
 func facets(results []analyze.Result) []facetView {
@@ -64,7 +80,7 @@ func facets(results []analyze.Result) []facetView {
 	for i := range results {
 		r := results[i]
 		r.Purity = clampPurity(r.Purity)
-		out[i] = facetView{N: i + 1, R: r}
+		out[i] = facetView{N: i + 1, R: r, Measured: !r.ReadWithheld()}
 	}
 	return out
 }

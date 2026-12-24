@@ -4,10 +4,10 @@ import "github.com/assaio/assaio/internal/humanize"
 
 // scopeCovers says what a scope holds in a reader's terms rather than the constant's.
 var scopeCovers = map[string]string{
-	Interactive:  "sessions a person ran from a terminal",
+	Interactive:  "main sequences of sessions logged as terminal runs",
 	SubAgent:     "sequences a sub-agent ran inside another session",
 	Programmatic: "runs an SDK caller made, with nobody there to interrupt",
-	Unstated:     "runs whose source does not record how they were started",
+	Unstated:     "runs with no start this build could read, with a start it does not recognize, or recorded under more than one start",
 }
 
 // Caveat states the population a figure was read over and the one it leaves out, with both counts
@@ -27,8 +27,10 @@ func (v *View) Caveat() string {
 	return "Scope: " + covers + " -- " + humanize.Int(int64(len(v.Sequences))) +
 		" sequence(s) holding " + humanize.Percent(1-v.ExcludedStepShare()) +
 		" of the window's steps. The other " + humanize.Int(int64(v.ExcludedSequences)) +
-		" sequence(s) are excluded from every figure here rather than averaged into it: a " +
-		"sub-agent's run and an SDK caller's are different work and share no rate with a person's." +
+		" sequence(s) contributed to none of these figures. Sub-agents, scripts and SDK callers do different " +
+		"work, so their rates are kept separate from terminal sessions. A run is also excluded because how " +
+		"it was started is not known if it has no start this build could read, a start it does not " +
+		"recognize, or more than one recorded start." +
 		v.silentClause()
 }
 

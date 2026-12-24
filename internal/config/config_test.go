@@ -1,6 +1,7 @@
 package config
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -302,6 +303,9 @@ func TestPricingValidate(t *testing.T) {
 		{"bad mode", Pricing{Mode: "flat"}, true},
 		{"negative rate", Pricing{EffectivePerToken: -1}, true},
 		{"negative monthly", Pricing{MonthlySubscriptionCost: -5}, true},
+		{"infinite monthly", Pricing{MonthlySubscriptionCost: math.Inf(1)}, true},
+		{"not-a-number monthly", Pricing{MonthlySubscriptionCost: math.NaN()}, true},
+		{"infinite rate", Pricing{EffectivePerToken: math.Inf(1)}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

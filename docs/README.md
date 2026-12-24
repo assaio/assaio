@@ -32,6 +32,8 @@ Where everything lives, in one place.
 - [`reconcile.md`](reconcile.md) — checking the `$` estimate against a vendor's own
   billing or usage export, offline: how columns bind, how to read the unexplained delta,
   and what no export can answer.
+- [`export.md`](export.md) — how to take a snapshot of stored records, read each line type,
+  distinguish null from zero, replace a window and check what the export leaves out.
 - [`config.example.yaml`](../config.example.yaml) — every config key, documented, with
   defaults.
 - [`PRIVACY.md`](../PRIVACY.md) — exactly what is read, extracted, stored, and never
@@ -130,8 +132,9 @@ all in the shipping PR.
   matrix declares them unanswered, and every token- and dollar-denominated figure reads only
   the sources that count.
 - [ADR 0018](adr/0018-local-session-commit-evidence.md) — local **session→commit evidence** is
-  recomputed from content-free observations, preserves ambiguity and abstention, and stores no
-  edge; the connector-backed graph remains future scope.
+  recomputed from content-free observations and preserves ambiguity and abstention. Since v0.36
+  `evidence --github` has read pull requests, with reviews, checks and bounded history added later.
+  No edge is stored. A stored graph remains future work.
 - [ADR 0019](adr/0019-repository-identity.md) — a **repository's identity** is a local key beside
   its name: rows name their repository without holding its path, a name two repositories share is
   split, joins from a directory never go through an unresolved identity, and nothing new leaves
@@ -156,3 +159,10 @@ all in the shipping PR.
 - [ADR 0025](adr/0025-bounded-review-dismissals.md) — **raw bounded review dismissals**
   preserve actual source times, nullable review joins and separate timeline/slice counts without
   rewriting current review snapshots or deriving rounds.
+- [ADR 0026](adr/0026-configured-git-identity.md) — `evidence` compares each commit's author with
+  the clone's **configured git identity**. It sets aside other addresses unless GitHub chose the
+  address, when a mismatch is `unknown`. It stores and prints no address and reports no commit
+  total per address.
+- [ADR 0027](adr/0027-analytical-snapshot.md) — `export` writes a window's stored records as a
+  **versioned NDJSON snapshot** (`assaio.snapshot/v1`). Null differs from measured zero. A later
+  snapshot replaces the earlier one. Branches, paths and annotations stay out.

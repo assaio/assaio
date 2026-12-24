@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"html/template"
 	"io"
+
+	"github.com/assaio/assaio/internal/prose"
 )
 
 //go:embed share.html.tmpl
@@ -13,6 +15,7 @@ var templateSource string
 
 var tmpl = template.Must(template.New("share").Funcs(template.FuncMap{
 	"payload": payload,
+	"prose":   prose.HTML,
 }).Parse(templateSource))
 
 // RenderHTML writes a as one self-contained page: inline CSS and one inline script, no

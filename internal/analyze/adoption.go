@@ -18,11 +18,12 @@ const (
 	// adoptionBreadthTarget is the project count at which Purity's breadth component
 	// saturates to 1.
 	adoptionBreadthTarget = 5
-	// adoptionMinSessionsForBroad is the minimum total session count "broad" (more than
-	// one project) requires before it can carry a favorable Strong read on its own --
-	// 2 projects with 1 session each is not yet broad usage, just two data points.
+	// adoptionMinSessionsForBroad is the minimum count of sessions in scope (SessionScope)
+	// that "broad" (more than one project among those sessions) requires before it can carry
+	// a favorable Strong read on its own: a script's runs say nothing about how far use has
+	// spread, and 2 projects with 1 session each is not yet broad usage, just two data points.
 	// Growing is not subject to this floor: a readable trend already carries its own
-	// (linesTrendFloor, a nonzero earlier week, both weeks inside the window and the store).
+	// (readTokensTrend's, a nonzero earlier week, both weeks inside the window and the store).
 	adoptionMinSessionsForBroad = 3
 )
 
@@ -51,34 +52,42 @@ func (adoptionValidator) Analyze(in Input) Result {
 	// topN=0: dormant counts must reflect every stale project/tool, never a top-N cap.
 	r.restsOn(activeDays(&in), "active days")
 	insights := report.BuildInsights(in.Usage, in.Prices, in.Now, in.Recent, 0)
-	tr := readTrend(&in, linesTrend, linesTrendFloor)
+	// Read from tokens, an activity measure: this verdict is about how much the tools are used,
+	// and a week that wrote more lines is not thereby a week that used them more.
+	tr := readTokensTrend(&in)
 	inv := insights.Inventory
+	scope := ScopeSessions(in.Sessions)
 
-	growing := tr.readable() && tr.change() > 0
 	// Breadth is a count of projects, and a project comes from a session's working directory.
 	// A source that records none -- Antigravity CLI writes no cwd anywhere -- leaves every row
 	// unattributed, and "0 projects" then reads as usage that has spread nowhere rather than a
-	// breadth nothing measured. The trend half still stands: it sums lines, not projects.
+	// breadth nothing measured. The trend half still stands: it sums tokens, not projects.
 	breadthKnown := inv.Unattributed < len(in.Usage)
-	broadSignal := breadthKnown && inv.Projects > 1
-	sufficientSample := len(in.Sessions) >= adoptionMinSessionsForBroad
-	broad := broadSignal && sufficientSample
-	strong := growing || broad
-
-	r.Read = readFor(strong, "Strong")
-	if !breadthKnown && !tr.readable() {
-		r.Read = noDataRead
+	b := breadth{
+		known: breadthKnown, usage: inv.Projects, counted: scope.projectsCounted(in.Usage),
+		enough: len(scope.Counted) >= adoptionMinSessionsForBroad, someUnnamed: inv.Unattributed > 0,
 	}
-	r.Purity = adoptionPurity(inv.Projects, tr.change(), tr.readable(), breadthKnown)
+	broad := b.broad()
+
+	r.Read = readFor(broad || tr.change() > 0, "Strong")
+	r.Purity = adoptionPurity(b.counted, tr.change(), tr.readable(), b.counted > 0)
+	// An unread direction is not a flat one, so without breadth to stand on nothing here is a
+	// reason to watch.
+	if !broad && !tr.readable() {
+		r.Read, r.Purity = noDataRead, neutralPurity
+	}
 	r.Figures = []Figure{
-		{Label: "sessions", Value: humanize.Int(int64(len(in.Sessions)))},
+		{Label: "sessions", Value: humanize.Int(int64(len(in.Sessions))), Note: "every session, scripted runs included"},
 		{Label: "active days", Value: strconv.Itoa(inv.Days)},
 		projectsFigure(inv.Projects, breadthKnown),
-		{Label: "sessions/active-day", Value: perActiveDay(int64(len(in.Sessions)), int64(inv.Days))},
+		scope.sessionsPerActiveDay(in.Usage),
 		dormantFigure(len(insights.GoingStale), len(insights.DormantTools), breadthKnown),
-		tr.figure(linesTrend),
+		tr.figure(tokensTrend),
 	}
-	r.Takeaway = adoptionTakeaway(strong, growing, broadSignal, sufficientSample, breadthKnown)
+	r.Takeaway = b.sentence(&scope) + " " + adoptionDirection(&tr)
+	if len(in.Sessions) > 0 {
+		r.Caveats = []string{scope.Caveat("sessions/active-day")}
+	}
 	return r
 }
 
@@ -99,25 +108,22 @@ func dormantFigure(stale, unusedTools int, breadthKnown bool) Figure {
 // finding about how far AI use has spread.
 func projectsFigure(projects int, breadthKnown bool) Figure {
 	if !breadthKnown {
-		return Figure{Label: "projects", Value: "—", Note: "no source here records one"}
+		return Figure{Label: "projects", Value: "—", Note: "no usage row in this window names a project"}
 	}
 	return Figure{Label: "projects", Value: strconv.Itoa(projects)}
 }
 
-func adoptionTakeaway(strong, growing, broadSignal, sufficientSample, breadthKnown bool) string {
+// adoptionDirection keeps a trend nobody could read apart from one that did not move.
+func adoptionDirection(tr *trend) string {
 	switch {
-	case strong && growing:
-		return "Usage is broad and trending up week over week."
-	case strong:
-		return "Usage is broad across projects."
-	case broadSignal && !sufficientSample:
-		return "Usage spans more than one project, but too few sessions this window to call it broad with confidence."
-	case !breadthKnown && growing:
-		return "Usage is trending up week over week. No source here records a working directory, so how broadly it has spread cannot be read."
-	case !breadthKnown:
-		return "No source in this window records a working directory, so breadth cannot be read from it."
+	case !tr.readable():
+		return "Last two full UTC weeks -- token direction cannot be read: " + tr.reason() + "."
+	case tr.change() > 0:
+		return "Token use is up in the last full UTC week compared with the full UTC week before it."
+	case tr.change() < 0:
+		return "Token use is down in the last full UTC week compared with the full UTC week before it."
 	default:
-		return "Usage is narrow and flat -- see the dormant projects/tools below."
+		return "Token use is unchanged in the last full UTC week compared with the full UTC week before it."
 	}
 }
 

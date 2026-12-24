@@ -67,7 +67,7 @@ func runReposList(cmd *cobra.Command, st *store.Store) error {
 		return err
 	}
 	if len(rows) == 0 {
-		cmd.Println(emptyStoreHint(cmd, "No sessions stored."))
+		noteln(cmd, emptyStoreHint(cmd, "No sessions stored."))
 		return nil
 	}
 	here := ""

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/assaio/assaio/internal/event"
+	"github.com/assaio/assaio/internal/humanize"
 )
 
 func renderDeliveryCoverage(w io.Writer, c *Changes, since time.Time) error {
@@ -83,14 +84,17 @@ func renderDeliveryRates(w io.Writer, c *Changes) error {
 			continue
 		}
 		value, numerator := "—", "—"
-		if rate.Value != nil {
-			value = fmt.Sprintf("%.1f%%", *rate.Value*100)
+		switch {
+		case rate.Value != nil:
+			value = humanize.PercentAt(*rate.Value, 1)
+		case rate.Numerator != nil:
+			value = fmt.Sprintf("%d of %d", *rate.Numerator, rate.Denominator)
 		}
 		if rate.Numerator != nil {
 			numerator = strconv.Itoa(*rate.Numerator)
 		}
 		if _, err := fmt.Fprintf(w, renderSnapshotRate, renderSnapshotRateLabel, value, numerator,
-			rate.Denominator, rate.Eligible, deliveryReason(rate.Reason)); err != nil {
+			rate.Denominator, rate.Eligible, deliveryReason(rate.Reason), rate.Layer, rate.Confidence, rate.Scope); err != nil {
 			return err
 		}
 		for _, gap := range rate.Gaps {

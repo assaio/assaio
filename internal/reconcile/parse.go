@@ -1,6 +1,8 @@
 package reconcile
 
 import (
+	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -33,9 +35,26 @@ func parseDay(s string) (string, bool) {
 	return "", false
 }
 
+// groupedNumber is the only shape in which a comma is a thousands separator. A leading zero
+// is excluded because "0,500" can only be a decimal comma.
+var groupedNumber = regexp.MustCompile(`^[+-]?[1-9][0-9]{0,2}(,[0-9]{3})+(\.[0-9]*)?$`)
+
+// ungroup removes thousands separators, reporting false when a comma in s is anything else:
+// a decimal comma dropped as a separator multiplies the amount.
+func ungroup(s string) (string, bool) {
+	if !strings.Contains(s, ",") {
+		return s, true
+	}
+	if !groupedNumber.MatchString(s) {
+		return "", false
+	}
+	return strings.ReplaceAll(s, ",", ""), true
+}
+
 // parseMoney reads an amount that may carry a currency symbol, thousands separators, or
 // parentheses for a credit. It does not convert currency: Reconcile refuses a non-USD
-// export rather than inventing a rate.
+// export rather than inventing a rate. NaN and Inf parse as floats but are not amounts, and
+// one of them would swallow every total it is added to.
 func parseMoney(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -45,9 +64,13 @@ func parseMoney(s string) (float64, bool) {
 	if negative {
 		s = strings.TrimSuffix(strings.TrimPrefix(s, "("), ")")
 	}
-	s = strings.NewReplacer("$", "", ",", "", " ", "", " ", "", "USD", "", "usd", "").Replace(s)
+	s = strings.NewReplacer("$", "", " ", "", " ", "", "USD", "", "usd", "").Replace(s)
+	s, ok := ungroup(s)
+	if !ok {
+		return 0, false
+	}
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 		return 0, false
 	}
 	if negative {
@@ -59,8 +82,9 @@ func parseMoney(s string) (float64, bool) {
 // parseCount reads a whole-number cell, tolerating thousands separators and a decimal part
 // that is exactly zero -- exports commonly render counts as floats.
 func parseCount(s string) (int64, bool) {
-	s = strings.NewReplacer(",", "", " ", "", " ", "").Replace(strings.TrimSpace(s))
-	if s == "" {
+	s = strings.NewReplacer(" ", "", " ", "").Replace(strings.TrimSpace(s))
+	s, ok := ungroup(s)
+	if !ok || s == "" {
 		return 0, false
 	}
 	if n, err := strconv.ParseInt(s, 10, 64); err == nil {

@@ -67,7 +67,7 @@ func (throughputValidator) Analyze(in Input) Result {
 	r.BarsPseudonym = PseudonymProject
 	r.Takeaway = throughputTakeaway(in.Totals.Lines, &tr)
 	r.Caveats = append(r.Caveats,
-		"No verdict on purpose: a rising line count is an output measure, and promoting one to a claim about value is the most likely way this project starts lying (B180). The direction is here; what it is worth is not something a line count knows.")
+		"No verdict on purpose -- a rising line count measures output and says nothing about its value. The figure shows the direction of change.")
 	return r
 }
 

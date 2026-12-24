@@ -56,8 +56,8 @@ type Input struct {
 	// usage carried attribution rather than inventing a zero.
 	Skills []store.AttributionRow
 	Agents []store.AttributionRow
-	// TurnSizing is per-model raw turn counts (output-producing turns, and how many were
-	// small) for model-right-sizing, which needs the per-turn grain the daily Usage
+	// TurnSizing is per-model raw turn counts (output-producing turns, how many were small, and
+	// per source how many called no tool) for model-right-sizing, which needs the per-turn grain the daily Usage
 	// aggregate hides. Populated by the CLI from store.TurnSizing; empty in the drill and
 	// in tests that don't set it, where model-right-sizing reads "no premium turns".
 	TurnSizing []store.ModelTurns

@@ -25,10 +25,10 @@ type TimelineStep struct {
 //
 // Entrypoint and Project come from the session's usage records rather than from its steps,
 // because both are properties of the session and storing them per step would let the two
-// disagree. Measured on the maintainer's store, no session carries more than one entrypoint, and
-// sessions.go states the same of project, so the MAX each is read with resolves nothing in
-// practice and is there to keep the query strict-SQL. A session with no record in the window
-// leaves both "" rather than being guessed at. That is a scope of its own (trace.Unstated) rather
+// disagree. A session whose records name more than one entrypoint reads as "", the rule
+// sessions.go applies, so a sequence and its session never land in different scopes; the MAX
+// project is read with resolves nothing in practice and keeps the query strict-SQL. A session
+// with no record in the window leaves both "" rather than being guessed at. That is a scope of its own (trace.Unstated) rather
 // than a guess -- though the reader every surface uses narrows to the sessions the rest of the
 // Input describes (trace.Set.ForSessions), so in practice such a sequence is dropped there rather
 // than reaching a detector unattributed. The empty value is what makes it droppable on purpose
@@ -44,7 +44,8 @@ type Timeline struct {
 	SessionID string
 	Member    string
 	Timeline  string
-	// Entrypoint is how the session was started ("cli", "sdk-py", ...), "" when unknown.
+	// Entrypoint is how the session was started ("cli", "sdk-py", ...), "" when unknown or
+	// when its records name more than one.
 	Entrypoint string
 	// Project is the repository the session ran in, "" when unknown.
 	Project string
@@ -68,7 +69,8 @@ const (
 	sessionScopeQuery = `
         WITH` + shownNames + `,
         scope AS (
-            SELECT session_id, member, MAX(entrypoint) AS entrypoint,
+            SELECT session_id, member,
+                   CASE WHEN COUNT(DISTINCT NULLIF(entrypoint, '')) > 1 THEN '' ELSE MAX(entrypoint) END AS entrypoint,
                    ` + sessionLabelExpr + ` AS label,
                    ` + sessionRepoExpr + ` AS repo_id
             FROM usage_record

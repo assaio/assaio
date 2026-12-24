@@ -35,8 +35,8 @@ func writeText(out io.Writer, a *Assay) error {
 	for _, line := range wrap(a.Hook.Line, textWidth-4) {
 		row(w, "  "+line)
 	}
-	if a.Hook.Sub != "" {
-		row(w, "  "+a.Hook.Sub)
+	for _, line := range wrap(a.Hook.Sub, textWidth-4) {
+		row(w, "  "+line)
 	}
 	row(w, "")
 	for _, m := range a.Models {

@@ -75,3 +75,36 @@ func TestBackfillKeepsStateWhenDiscoveryDrifted(t *testing.T) {
 		t.Fatalf("want state frozen at 3 inputs while drift is suspected, got %d", len(got))
 	}
 }
+
+// TestAPassJudgesOnlyTheRootsItSearched: CLAUDE_CONFIG_DIR set in a shell and unset in cron makes
+// two backfills of one store search different roots. Neither says anything about the other's files.
+func TestAPassJudgesOnlyTheRootsItSearched(t *testing.T) {
+	home, atHome := threeSessions(t)
+	profile := t.TempDir()
+	var inProfile []string
+	for _, name := range []string{"p1.jsonl", "p2.jsonl", "p3.jsonl"} {
+		p := filepath.Join(profile, "projects", "-home-dev-other", name)
+		write(t, p, claudeSecondTurn)
+		inProfile = append(inProfile, p)
+	}
+	st := openStore(t)
+	for _, full := range []bool{false, true} {
+		for _, dir := range []string{profile, ""} {
+			t.Setenv("CLAUDE_CONFIG_DIR", dir)
+			runClaude(t, st, home, Options{Full: full})
+		}
+	}
+	got := knownPaths(t, st)
+	for _, p := range append(inProfile, atHome...) {
+		if !got[p] {
+			t.Errorf("%s lost its state to a pass that never searched its root", p)
+		}
+	}
+	if err := os.Remove(atHome[2]); err != nil {
+		t.Fatal(err)
+	}
+	runClaude(t, st, home, Options{})
+	if got := knownPaths(t, st); got[atHome[2]] || len(got) != 5 {
+		t.Errorf("tracked inputs = %v, want every one but the transcript removed under the searched root", got)
+	}
+}

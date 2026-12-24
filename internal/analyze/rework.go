@@ -108,7 +108,7 @@ func reworkRead(complete bool) Read {
 }
 
 func reworkCaveats(rejectionKnown, cutWindow, partialChurn bool) []string {
-	caveats := []string{"Evidence on AI churn's real-world impact is contested; bug/survival impact needs the server stage."}
+	caveats := []string{"The impact of AI code churn is disputed. Lines undone in a session and declined tool calls cannot show if code stayed in the repo or caused bugs."}
 	if !rejectionKnown {
 		caveats = append(caveats, "No source in this window records a declined tool call -- the rejection rate is unconfirmed, not zero.")
 	}

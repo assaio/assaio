@@ -30,7 +30,7 @@ when the metric's `Bars` rank by project name.
 | [Out-of-tree exec **rule** plugin](extending/rule-plugin.md) | today | An executable declared under `rules:` — your own thresholds gating `assaio-agent check` in CI. |
 | [Team server](extending/team-server.md) | today (MVP) | `serve` + `sync`; the served dashboard runs the same validator registry as the local CLI. |
 | [SQL against the schema](extending/query-your-data.md) | today | Any SQLite client against the documented `usage_record` table. |
-| JSON/CSV pipes | today | `report --format json\|csv` into your own tooling or BI. |
+| JSON/CSV pipes | today | Pipe totals from `report --format json\|csv` into your own tooling or BI. `assaio-agent export` writes one window's records from one store as versioned NDJSON (`assaio.snapshot/v1`). A counter the source does not record is `null`. |
 | [In-tree parser (new data source)](extending/data-source.md) | today | One Go package under `internal/parser/`, with golden and fuzz tests; merge via PR. |
 | Out-of-tree Go plugin API (library import, dynamically loaded) | deferred | Not a v1 contract and not scheduled: the exec protocols are the extension boundary. See [compatibility.md](compatibility.md). |
 
@@ -103,14 +103,17 @@ in-tree validators, community PRs, and validator files in private forks. In prac
 - **A silence is not a zero.** Before reading a column, check whether the row's source can produce
   it: `answers` on the wire or `parser.Answers` in-tree (ADR 0011). A source that never records
   cache writes leaves the counter at zero; that does not mean the cache was never written.
-- **Aggregate and pseudonymized by default; per-person only as a governed opt-in.** `Input` has no
-  user identity today. It groups by project, tool, model, and entrypoint, never person. Rank those
-  dimensions as `throughput` ranks projects, never individuals. If your `Bars` rank names chosen by
-  people, set `Result.BarsPseudonym` to `"project"` or `"skill"`. The dashboard's `--anonymize`, on
-  by default, then pseudonymizes those labels as it does for built-in `throughput`.
+- **Aggregate and pseudonymized by default; per-person only as a governed opt-in.** In `Input`,
+  rows in `Input.Usage` and `Input.Sessions` carry `Member`. It is empty on a local store. On a
+  store a team has synced into, it holds a keyed digest or, in a store from before digests, a name.
+  A metric plugin receives a pseudonym. An in-tree validator receives the stored value and must
+  never print or rank it. Rank projects, tools, models and entrypoints as `throughput` ranks
+  projects, never individuals. If your `Bars` rank names chosen by people, set
+  `Result.BarsPseudonym` to `"project"` or `"skill"`. The dashboard's `--anonymize`, on by default,
+  then pseudonymizes those labels as it does for built-in `throughput`.
   `internal/dashboard.anonymizeVerdicts` applies this to every validator, including yours. Leave the
-  field empty for other dimensions, such as models and tools; they must never be pseudonymized. Any
-  future per-member breakdown requires a deliberate, consented team-mode opt-in. It must never be
+  field empty for other dimensions, such as models and tools. They must never be pseudonymized.
+  Any per-member breakdown requires a deliberate, consented team-mode opt-in. It must never be
   silent, a leaderboard, or a tool for individual performance evaluation.
 - **Say so when you approximate.** If stored aggregates cannot show a value precisely, label the
   rendered figure approximate. `Input.Usage` is already grouped, so per-record detail is gone.
@@ -130,8 +133,7 @@ plugin](extending/metric-plugin.md), written in any language without a fork, dec
 run by `analyze` and the local dashboard. Set thresholds for those metrics with out-of-tree [rule
 plugins](extending/rule-plugin.md).
 
-A *dynamically loaded, in-process Go API*—the `plugin/metric/` and `plugin/rule/` tree proposed in
-[`CONTRIBUTING.md`](../CONTRIBUTING.md)—is **deferred and is not a v1 contract**.
+A *dynamically loaded, in-process Go API* is **deferred and is not a v1 contract**.
 [compatibility.md](compatibility.md) explains why and what could change that. Exec protocols define
 the extension boundary. Their wire envelope is versioned but unstable before 1.0. If your metric
 needs domain data absent from the envelope or `Input`, open an issue describing it so the contract

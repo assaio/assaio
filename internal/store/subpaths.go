@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -15,6 +16,9 @@ type SubpathRow struct {
 	Subpath  string
 	Lines    int64
 	Sessions int64
+	// Tools names the sources whose rows the subpath sums. Lines is a count only as far as those
+	// sources record lines, and the store does not know which do.
+	Tools []string
 }
 
 // Subpaths returns per-subpath AI-line and session totals for the usage_record rows shown under
@@ -24,7 +28,7 @@ type SubpathRow struct {
 func (s *Store) Subpaths(ctx context.Context, project string, since time.Time) ([]SubpathRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
         WITH`+shownNames+`
-        SELECT subpath, SUM(lines_added), COUNT(DISTINCT session_id)
+        SELECT subpath, SUM(lines_added), COUNT(DISTINCT session_id), json_group_array(DISTINCT tool)
         FROM usage_record`+shownNameJoin+`
         WHERE COALESCE(shown_name.name, project) = ? AND ts >= ?
         GROUP BY subpath
@@ -37,7 +41,11 @@ func (s *Store) Subpaths(ctx context.Context, project string, since time.Time) (
 	var out []SubpathRow
 	for rows.Next() {
 		var r SubpathRow
-		if err := rows.Scan(&r.Subpath, &r.Lines, &r.Sessions); err != nil {
+		var tools string
+		if err := rows.Scan(&r.Subpath, &r.Lines, &r.Sessions, &tools); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(tools), &r.Tools); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

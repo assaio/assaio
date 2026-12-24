@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/assaio/assaio/internal/analyze"
-	"github.com/assaio/assaio/internal/store"
 )
 
 // maxRays bounds what one card draws. Past it the picture stops gaining information and
@@ -35,8 +34,11 @@ func hues(byModel []analyze.ModelStat) map[string]int {
 // fingerprint draws one ray per session: angle from the hour it started, length from the
 // output it produced, colour from the model it ran. It is the one frame nobody else can
 // render, because it needs per-session timing that only a local log carries.
-func fingerprint(sessions []store.SessionRow, byModel []analyze.ModelStat) Fingerprint {
-	fp := Fingerprint{Total: len(sessions)}
+//
+// It draws the sessions the captioned shares are read over and no other.
+func fingerprint(scope *analyze.SessionScope, byModel []analyze.ModelStat) Fingerprint {
+	sessions := scope.Counted
+	fp := Fingerprint{Total: len(sessions), Noun: scope.Noun()}
 	if len(sessions) == 0 {
 		return fp
 	}
@@ -79,7 +81,7 @@ func fingerprint(sessions []store.SessionRow, byModel []analyze.ModelStat) Finge
 	fp.Omitted = fp.Total - fp.Drawn
 	fp.Note = "angle = hour started · length = output, scaled against this window's busiest session · colour = model"
 	if fp.Omitted > 0 {
-		fp.Note += fmt.Sprintf(" · %d of %d sessions drawn", fp.Drawn, fp.Total)
+		fp.Note += fmt.Sprintf(" · %d of %d %s drawn", fp.Drawn, fp.Total, fp.Noun)
 	}
 	return fp
 }

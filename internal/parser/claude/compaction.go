@@ -4,26 +4,33 @@ package claude
 // readings of the transcript -- records and steps -- must agree on what a compaction is.
 const compactBoundary = "compact_boundary"
 
-// markCompaction attributes a context-compaction event to the last assistant record and
-// reports whether the line marked one: isCompactSummary true, or subtype "compact_boundary"
-// -- Claude Code's two markers for a context overflow that got auto-summarized. Dropped, not
-// attributed, when no assistant record has been emitted yet.
+// markCompaction reports whether the line is one of Claude Code's two markers for a context
+// overflow that got summarized -- subtype "compact_boundary", or isCompactSummary true -- and
+// whether it is an event not counted yet, which it then attributes to the last assistant record.
+// A compaction before any assistant record has nothing to attribute to and is dropped.
 //
-// The two markers are one event written as two adjacent lines, so only the first of a run is
-// counted. On the maintainer's corpus every one of the 19 real compactions arrives as that
-// pair and none arrives alone, so counting per marker reported 38 -- a friction signal at
-// exactly twice its true value, with nothing outside the parser to check it against.
-func (st *parseState) markCompaction(isCompactSummary bool, subtype string) bool {
-	if !isCompactSummary && subtype != compactBoundary {
+// The two markers are one event. The summary answers its boundary directly or after lines of
+// other kinds, as long as no record came between; markers that touch are one event in either
+// order; a marker that arrives alone still counts. Counting per marker reports every compaction
+// twice, with nothing outside the parser to check it against.
+func (st *parseState) markCompaction(isCompactSummary bool, subtype string) (marker, counted bool) {
+	boundary := subtype == compactBoundary
+	if !isCompactSummary && !boundary {
 		st.inCompaction = false
-		return false
+		return false, false
 	}
-	if st.inCompaction {
-		return true
-	}
+	touching := st.inCompaction
+	answers := isCompactSummary && st.awaitingSummary == len(st.out)+1
 	st.inCompaction = true
-	if st.last >= 0 {
-		st.out[st.last].Compactions++
+	switch {
+	case isCompactSummary:
+		st.awaitingSummary = 0
+	case !touching:
+		st.awaitingSummary = len(st.out) + 1
 	}
-	return true
+	if touching || answers || st.last < 0 {
+		return true, false
+	}
+	st.out[st.last].Compactions++
+	return true, true
 }

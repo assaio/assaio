@@ -105,8 +105,9 @@ deliberately does not read that event because its ids join to nothing.
    flow](extending/data-source.md#the-intake-path-open-a-connector-issue-first): never request a
    real transcript, prompts, or code.
 3. **Maintainer canary (manual).** When a covered tool ships a major release, make a fresh throwaway
-   session, run `backfill` and `doctor` against a scratch store (`--db`), and inspect the counts.
-   This can catch drift before users report it.
+   session. Set `XDG_DATA_HOME` to the same temporary directory for both `backfill` and `doctor` so
+   `doctor` reads the scratch store that `backfill` wrote. Inspect the counts. This can catch drift
+   before users report it.
 
 ## The most brittle source, named
 

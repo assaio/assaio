@@ -44,7 +44,7 @@ session outcomes, productivity, or employee-wide adoption percentages.`,
 		newConfigCmd(), newPluginsCmd(), newMetricsCmd(), newServeCmd(), newSyncCmd(), newSurvivalCmd(),
 		newStatuslineCmd(), newExplainCmd(), newMarkCmd(), newSignalsCmd(), newReconcileCmd(),
 		newDigestCmd(), newDocsCmd(), newShareCmd(), newRecommendCmd(), newRepriceCmd(),
-		newEvidenceCmd(), newReposCmd())
+		newEvidenceCmd(), newReposCmd(), newExportCmd())
 	return root
 }
 

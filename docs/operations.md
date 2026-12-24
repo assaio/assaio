@@ -16,7 +16,7 @@ tools beyond Go.
 | `make lint` | `gofmt -l`, `go vet`, `golangci-lint run` | nothing | Requires `Makefile`-pinned golangci-lint version | no | golangci-lint |
 | `make test` | `go test ./...` (CI adds `-race`, coverage) | test caches | — | no | — |
 | `make build` | static binary to `bin/assaio-agent`, version from `git describe` | `bin/` (ignored) | — | no | — |
-| `make fuzz` | every parser, reconciler and plugin fuzzer for `FUZZTIME` (20s) | a crasher under `testdata/fuzz/` — keep it | — | no | — |
+| `make fuzz` | runs every declared fuzz target for `FUZZTIME` (20s) each, covering parsers, the reconcile reader, plugin protocols and the GitHub response reader | a crasher under `testdata/fuzz/` — keep it | `make test` fails if `make fuzz` omits a declared target | no | — |
 | `make vuln` | `govulncheck ./...` | nothing | — | no | network (vuln DB) |
 | `.claude/checks/gate.sh` | the quiet local gate: fmt `--diff`, lint, test, build, docs drift, harness checks, fuzz when a parser changed, vuln with `full` | logs under `~/.cache/assaio-gate/` | — | no | jq, python3 |
 | `.claude/checks/setup.py` | harness well-formed: frontmatter, rule globs, cited paths, `AGENTS.md` budget, no Fable id | nothing | — | no | python3 |
@@ -38,19 +38,22 @@ tools beyond Go.
 
 ## The store (never the maintainer's real one)
 
-`backfill`, `clear`, `compact`, `serve` and `statusline` have no `--db`: they open
-`$XDG_DATA_HOME/assaio/assaio.db`. Every agent run sets `XDG_DATA_HOME=$(mktemp -d)` first.
+`backfill`, `clear`, `evidence`, `init`, `repos`, `share` and `sync` have no `--db`. They open
+`$XDG_DATA_HOME/assaio/assaio.db`. `compact`, `statusline` and `serve` accept `--db`. The default
+for `serve` is `assaio-server.db` in the same data directory. Every agent run sets
+`XDG_DATA_HOME=$(mktemp -d)` first.
 
 | Entry point | Does | Writes | Guard | Paid | Needs |
 |---|---|---|---|---|---|
 | `assaio-agent init` | first run: shows what it reads, imports, writes the first report | ⚠ the store | `XDG_DATA_HOME` | no | local logs |
 | `assaio-agent backfill` | imports all historical local logs | ⚠ the store | `XDG_DATA_HOME` | no | local logs |
-| `assaio-agent clear` | deletes stored usage (all, older-than, per-tool) | ⚠ the store | `--yes` required; hook denies without `XDG_DATA_HOME` | no | — |
-| `assaio-agent compact` | reclaims freed space (SQLite never shrinks on DELETE) | ⚠ the store file | `XDG_DATA_HOME` | no | — |
+| `assaio-agent clear` | Deletes stored usage (all, older-than, per-tool) or session labels (`--labels`). Clearing usage drops the saved digest comparison, so the next `digest` reports a first run. `--all` rewrites the store file so no deleted data remains in it. It exits non-zero if another process uses the store and prevents the rewrite. A narrower clear that deletes anything suggests `compact`. | ⚠ the store | Without `--yes`, prints what the selected scope would lose, deletes nothing and exits non-zero. The hook denies the command without `XDG_DATA_HOME`. | no | — |
+| `assaio-agent compact` | Rewrites the store file without the rows a narrower `clear` deleted and returns the space. SQLite does not shrink on DELETE. A successful `clear --all` needs no `compact`. The command rewrites the file even when there is no space to reclaim. It fails while another process is using the store. | ⚠ the store file | `XDG_DATA_HOME` | no | — |
 | `assaio-agent mark` | labels a session | ⚠ label rows (the only rows no re-import rebuilds) | `--suggest` previews, `--accept-suggested` writes | no | — |
 | `assaio-agent digest` | what moved since the last digest | ⚠ the digest snapshot | `--dry-run` | no | — |
 | `assaio-agent dashboard` | the offline Assay report | `assaio-dashboard.html` in cwd (ignored) | `--output` | no | — |
 | `assaio-agent share` | the postable card/reel/text | `assaio-share.html`, media files (ignored) | — | no | — |
+| `assaio-agent export` | Reads only the store and writes a window's records as an NDJSON snapshot. Sends nothing. | standard output or the file named by `--output`, replaced in full | accepts `--db`, refuses a store with team member rows | no | — |
 
 ## Team (network, opt-in)
 
@@ -78,7 +81,7 @@ tools beyond Go.
 | `.github/workflows/ci.yml` | fmt, vet, lint, `go test -race` on Linux/macOS/Windows, build, govulncheck | nothing | required for merge | no | — |
 | `.github/workflows/consistency.yml` | backlog hygiene, changelog ↔ tags, CITATION.cff ↔ parsers, `retained.json` key removals absent from `retained_removed.txt` | nothing | required for merge | no | — |
 | `.github/workflows/dco.yml` | `Signed-off-by` on every commit, no AI-author trailer | nothing | required for merge | no | — |
-| `.github/workflows/fuzz.yml` | 30s per fuzzer on PRs touching parsers, 10 min nightly; opens an issue on a nightly failure | ⚠ a GitHub issue (nightly) | — | no | — |
+| `.github/workflows/fuzz.yml` | 30s per fuzzer on PRs touching parsers, plugins, reconcile, the GitHub reader, the Makefile or this workflow file, 10 min nightly. Opens an issue on a nightly failure. | ⚠ a GitHub issue (nightly) | — | no | — |
 | `.github/workflows/codeql.yml` | CodeQL for Go, Actions, Python | SARIF to code scanning | — | no | — |
 | `.github/workflows/scorecard.yml` | OpenSSF Scorecard, results published | the public score | — | no | — |
 

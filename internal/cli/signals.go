@@ -40,9 +40,9 @@ func newSignalsListCmd() *cobra.Command {
 			catalog := signal.Catalog()
 			for i := range catalog {
 				s := &catalog[i]
-				cmd.Printf("%-26s %-8s %-9s %s\n", s.ID, s.Unit, s.Status, sourcesFor(s.ID))
+				outf(cmd, "%-26s %-8s %-9s %s\n", s.ID, s.Unit, s.Status, sourcesFor(s.ID))
 			}
-			cmd.Printf("\n%d signals. 'signals describe <id>' for what one means.\n", len(signal.Catalog()))
+			outf(cmd, "\n%d signals. 'signals describe <id>' for what one means.\n", len(signal.Catalog()))
 			return nil
 		},
 	}
@@ -58,13 +58,13 @@ func newSignalsDescribeCmd() *cobra.Command {
 			if !ok {
 				return fmt.Errorf("unknown signal %q (see 'signals list')", args[0])
 			}
-			cmd.Printf("%s -- %s\n\n", s.ID, s.Title)
-			cmd.Printf("  %s\n\n", s.Describe)
-			cmd.Printf("  unit:        %s\n", s.Unit)
-			cmd.Printf("  status:      %s\n", s.Status)
-			cmd.Printf("  answered by: %s\n", sourcesFor(s.ID))
-			cmd.Printf("  read at:     %s\n", strings.Join(s.Grains, ", "))
-			cmd.Printf("  a zero means: %s\n", s.ZeroMeans)
+			outf(cmd, "%s -- %s\n\n", s.ID, s.Title)
+			outf(cmd, "  %s\n\n", s.Describe)
+			outf(cmd, "  unit:        %s\n", s.Unit)
+			outf(cmd, "  status:      %s\n", s.Status)
+			outf(cmd, "  answered by: %s\n", sourcesFor(s.ID))
+			outf(cmd, "  read at:     %s\n", strings.Join(s.Grains, ", "))
+			outf(cmd, "  a zero means: %s\n", s.ZeroMeans)
 			return nil
 		},
 	}
@@ -114,7 +114,7 @@ func renderSignalSupport(cmd *cobra.Command, support []signal.Support, since str
 	for i := range support {
 		byVerdict[support[i].Verdict] = append(byVerdict[support[i].Verdict], support[i])
 	}
-	cmd.Printf("signal coverage · last %s · %d signals\n\n", since, len(support))
+	outf(cmd, "signal coverage · last %s · %d signals\n\n", since, len(support))
 	for _, v := range []struct{ key, heading string }{
 		{signal.Full, "fully supported -- every token in the window can answer these"},
 		{signal.Partial, "partially supported -- real, but describing less than the whole window"},
@@ -124,11 +124,11 @@ func renderSignalSupport(cmd *cobra.Command, support []signal.Support, since str
 		if len(group) == 0 {
 			continue
 		}
-		cmd.Printf("%s (%d)\n", v.heading, len(group))
+		outf(cmd, "%s (%d)\n", v.heading, len(group))
 		for i := range group {
-			cmd.Printf("  %-26s %s\n", group[i].Signal.ID, supportDetail(&group[i]))
+			outf(cmd, "  %-26s %s\n", group[i].Signal.ID, supportDetail(&group[i]))
 		}
-		cmd.Println()
+		outln(cmd)
 	}
 }
 

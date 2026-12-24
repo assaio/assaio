@@ -54,21 +54,27 @@ type Scenario struct {
 	Corrections map[string]string
 	// Changes are the pull requests the scenario's forge reports.
 	Changes []changeSpec
-	Expect  map[string]Expectation
+	// NoIdentity leaves the clone without a configured author identity, so nothing can say which
+	// commits are its own.
+	NoIdentity bool
+	Expect     map[string]Expectation
 }
 
 // Corpus is every scenario, in the order they are worth reading: the shapes a link can
-// take, then the noise an engine has to resist, then the cases where it must not answer.
+// take, then the noise an engine has to resist, then the cases where it must not answer, then what
+// a forge and a configured identity each add.
 func Corpus() []Scenario {
-	out := make([]Scenario, 0, len(scenarios)+len(landingScenarios)+len(changeScenarios))
-	return append(append(append(out, scenarios...), landingScenarios...), changeScenarios...)
+	out := make([]Scenario, 0, len(scenarios)+len(landingScenarios)+len(changeScenarios)+len(identityScenarios))
+	out = append(append(append(out, scenarios...), landingScenarios...), changeScenarios...)
+	return append(out, identityScenarios...)
 }
 
 // Get returns the scenario registered under name.
 func Get(name string) (Scenario, bool) {
-	for _, s := range Corpus() {
-		if s.Name == name {
-			return s, true
+	all := Corpus()
+	for i := range all {
+		if all[i].Name == name {
+			return all[i], true
 		}
 	}
 	return Scenario{}, false

@@ -8,12 +8,12 @@ import (
 func TestMetricsListEmpty(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	out, _, err := runRoot(t, "metrics", "list")
+	out, errOut, err := runRoot(t, "metrics", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "no metric plugins configured") {
-		t.Fatalf("empty list output wrong: %q", out)
+	if out != "" || !strings.Contains(errOut, "no metric plugins configured") {
+		t.Fatalf("empty list output wrong: stdout %q, stderr %q", out, errOut)
 	}
 }
 

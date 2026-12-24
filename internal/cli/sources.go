@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/assaio/assaio/internal/config"
 	"github.com/assaio/assaio/internal/parser/agy"
@@ -27,12 +28,16 @@ type sourceScan struct {
 	// because "nothing is there" and "we could not look" are different answers, and ingest
 	// reports the second as an error while doctor used to print it as the first.
 	err error
+	// note is what the count above leaves out, ready to print under it, or "".
+	note string
 }
 
 // scanSources counts every built-in source's inputs under its effective roots.
 func scanSources(home string, s *config.Sources) []sourceScan {
+	claudeScan := scanClaude(s.Claude, paths.ClaudeRoot(home))
+	claudeScan.note = unreadClaudeNote(paths.UnreadClaudeRoots(home, claudeScan.roots))
 	return []sourceScan{
-		scanClaude(s.Claude, paths.ClaudeRoot(home)),
+		claudeScan,
 		scanSource("codex", "file", s.Codex, codex.Discover, paths.CodexRoots(home)...),
 		scanSource("gemini-cli", "file", s.Gemini, gemini.Discover, paths.GeminiRoot(home)),
 		scanSource("cline", "task", s.Cline, cline.Discover, paths.ClineRoots(home)...),
@@ -96,4 +101,16 @@ func toolActivityLabel(n int, noun string) string {
 		return fmt.Sprintf("0 %s(s) — not detected", noun)
 	}
 	return fmt.Sprintf("%d %s(s)", n, noun)
+}
+
+// unreadClaudeNote names the projects directories of the Claude Code config directories a scan
+// does not read and the config key that adds them, or is "" when there are none. It says the key replaces the
+// default, because listing only the missing directories would drop the one read now.
+func unreadClaudeNote(unread []string) string {
+	if len(unread) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("  note: Totals exclude unread Claude Code projects directories under your home directory (%d): %s\n"+
+		"        In config.yaml, sources.claude replaces the default root. List every directory\n"+
+		"        to read, including the one currently in use.\n", len(unread), strings.Join(unread, ", "))
 }

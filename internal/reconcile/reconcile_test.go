@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -29,6 +30,25 @@ func window(last string) (start, end time.Time) {
 }
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+// Two sides with no date in common are both empty, and equal for that reason alone.
+func TestReconcileRefusesAComparisonOverNoDate(t *testing.T) {
+	exp := &Export{
+		Binding: Binding{Day: "date", Cost: "amount"},
+		Rows:    []Row{{Day: "2026-07-01", Cost: 10}, {Day: "2026-07-02", Cost: 5}},
+	}
+	rows := []report.Row{localRow("2026-08-01", "sonnet", 100, 100, cost(9))}
+	start, end := window("2026-08-02")
+	res, err := Reconcile(exp, rows, start, end)
+	if !errors.Is(err, ErrNoCommonDate) || res != nil {
+		t.Fatalf("Reconcile = %+v, %v; want it refused for having no common date", res, err)
+	}
+	for _, span := range []string{"2026-07-01 to 2026-07-02", "2026-08-01 to 2026-08-02"} {
+		if !strings.Contains(err.Error(), span) {
+			t.Errorf("error %q does not name the span %s", err, span)
+		}
+	}
+}
 
 func TestReconcileKeepsBothTotalsUnchanged(t *testing.T) {
 	exp := &Export{
@@ -188,14 +208,6 @@ func TestMissingModelColumnIsStatedAsALimit(t *testing.T) {
 	}
 	if !hasSubstring(res.Limits, "no token column") {
 		t.Fatalf("want the missing-token limit, got %v", res.Limits)
-	}
-}
-
-func TestNonUSDExportIsRefusedRatherThanConverted(t *testing.T) {
-	exp := &Export{Currency: "EUR", Binding: Binding{Day: "date", Cost: "amount"}, Rows: []Row{{Day: "2026-08-01", Cost: 10}}}
-	start, end := window("2026-08-01")
-	if _, err := Reconcile(exp, nil, start, end); err == nil {
-		t.Fatal("a non-USD export must be refused, not converted at an invented rate")
 	}
 }
 

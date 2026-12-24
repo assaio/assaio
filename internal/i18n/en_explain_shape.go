@@ -9,32 +9,45 @@ package i18n
 const explainRhythm = `Work Rhythm
 
 What it measures
-  When AI sessions run: the off-hours and weekend share, the time-of-day shape of the
-  work, and how long the longest focused sessions last.
+  Work Rhythm shows when sessions start and the shares that start off-hours or on
+  weekends. Both shares use the same sessions. Weekend starts also count as off-hours.
+  The 95th percentile of focused time is the duration at or below which 95% of sessions
+  with recorded focused time fall. Sessions recorded as run from a terminal take
+  priority.
 
 How to read it
-  This is a question about how work is scheduled, read across the whole window. A high
-  off-hours share or frequent marathon sessions is worth a conversation about workload.
+  Off-hours includes every weekend hour and any weekday time outside 8:00-18:00.
+  assaio sets this band independently of anyone's agreed hours. The figures cover only
+  the counted sessions over the full span of the window. They do not track attendance
+  or grade workload.
 
 What to do about it
-  Treat a persistent off-hours pattern as a scheduling and capacity signal. Long focused
-  sessions are worth pairing with Context Health: marathons and compaction usually show
-  up together.
+  Compare the shares with the schedule you know. For context on long focused sessions,
+  see Context Health. It shows how often sessions were compacted.
 
 Limits
   This is explicitly never an attendance view and never attributed to an individual.
   Session starts are read in the reporting machine's local time, while day buckets
-  elsewhere are UTC, so the two can disagree at the edges of a day.`
+  elsewhere are UTC, so the two can disagree at the edges of a day.
+  If the window includes a terminal session, every figure counts only terminal sessions.
+  Exclusions include sessions started by a script or an SDK caller, with a start this
+  build does not recognize (possibly an editor, a desktop app or a script), recorded
+  under more than one start, or with no start this build could read. With no terminal
+  session, only sessions with no start this build could read count. Scripted runs among
+  them cannot be told apart. If neither group exists, no sessions count. The label
+  beside the verdict name is '—' and no figures are printed. The note still gives
+  the scope and counts exclusions by reason.`
 
 const explainSessionTaxonomy = `Session Taxonomy
 
 What it measures
-  What kind of work sessions were: conversational (no edits), light-edit, or heavy-edit,
-  and how the mix splits.
+  The mix shows the shares of conversational (no edits), light-edit and heavy-edit
+  sessions. Sessions recorded as run from a terminal take priority.
 
 How to read it
-  Conversational sessions are real work. Design, debugging, and planning rarely touch
-  files, and a high conversational share is not waste.
+  A conversational session comes from a source that records file edits but logged
+  none in that session. The log does not say how the session was spent. A session
+  without edits can be useful work, so a high conversational share does not show waste.
 
 What to do about it
   Read the mix to understand how you actually use AI, not to push every session toward
@@ -43,8 +56,16 @@ What to do about it
 
 Limits
   This is a mix, not a scorecard. A thrash bucket would need per-session rework, which is
-  not stored yet. Sessions from tools without line signals cannot be classified by edit
-  weight at all.`
+  not stored yet. Sessions from tools that do not record edits cannot be classified,
+  so the mix excludes them.
+  If the window includes a terminal session, the mix counts only terminal sessions.
+  Exclusions include sessions started by a script or an SDK caller, with a start this
+  build does not recognize (possibly an editor, a desktop app or a script), recorded
+  under more than one start, or with no start this build could read. With no terminal
+  session, only sessions with no start this build could read count. Scripted runs among
+  them cannot be told apart. If neither group exists, no sessions count. The label
+  beside the verdict name is '—' and no shares are printed. The note still gives
+  the scope and counts exclusions by reason.`
 
 const explainSkillEconomics = `Skill & Agent Economics
 

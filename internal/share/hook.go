@@ -1,8 +1,9 @@
 package share
 
 import (
-	"fmt"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/assaio/assaio/internal/humanize"
 )
@@ -18,6 +19,9 @@ type rule struct {
 	at        func(f *facts) num
 	line      func(f *facts) string
 	sub       func(f *facts) string
+	// sessions marks a line that states a session figure, so a surface with no room for the
+	// card's limits carries the scope beside it.
+	sessions bool
 }
 
 // pick resolves the window's first frame. It returns a universal hook whenever no rule
@@ -45,12 +49,16 @@ func pick(f *facts, sample bool) Hook {
 	}
 	if best >= 0 {
 		r := &rules[best]
-		return Hook{Family: r.family, Line: r.line(f), Sub: r.sub(f)}
+		return Hook{Family: r.family, Line: r.line(f), Sub: r.sub(f), sessions: r.sessions}
 	}
 	if f.historyDay > 0 && f.historyDay < freshWindow.Hours()/24 {
+		line := "Less than a week of history in assaio."
+		if f.tokensOK {
+			line = "Less than a week of history in assaio: " + humanize.Count(f.tokens) + " tokens."
+		}
 		return Hook{
 			Family: "universal", Universal: true,
-			Line: fmt.Sprintf("Day one with assaio: %s sessions, %s tokens.", humanize.Int(f.sessions), humanize.Count(f.tokens)),
+			Line: line,
 			Sub:  "Come back in a month and this line will say something else.",
 		}
 	}
@@ -75,19 +83,43 @@ func clearance(v, threshold float64) float64 {
 }
 
 func scaleSub(f *facts) string {
-	if !f.linesOK {
-		return fmt.Sprintf("%s sessions · %s tokens", humanize.Int(f.sessions), humanize.Count(f.tokens))
+	return joined(" · ", tokenCount(f, " tokens"), lineCount(f, " lines"))
+}
+
+// everySessionSub is scaleSub under a line about the counted sessions, whose totals would
+// otherwise read as theirs.
+func everySessionSub(f *facts) string {
+	if f.scope.Excluded() == 0 {
+		return scaleSub(f)
 	}
-	return fmt.Sprintf("%s sessions · %s tokens · %s lines", humanize.Int(f.sessions), humanize.Count(f.tokens), humanize.Int(f.lines))
+	return "Across all launch methods: " + scaleSub(f)
 }
 
 // outputSub is scaleSub for a hook that already said the token count, so the support line
 // adds what the headline did not rather than repeating it.
 func outputSub(f *facts) string {
-	if !f.linesOK {
-		return humanize.Int(f.sessions) + " sessions"
+	return lineCount(f, " lines the AI wrote")
+}
+
+// tokenCount is the window's token total, or "" when no source in it counts tokens.
+func tokenCount(f *facts, unit string) string {
+	if !f.tokensOK {
+		return ""
 	}
-	return fmt.Sprintf("%s sessions · %s lines the AI wrote", humanize.Int(f.sessions), humanize.Int(f.lines))
+	return humanize.Count(f.tokens) + unit
+}
+
+// lineCount is the window's line total, or "" when no source in it records one.
+func lineCount(f *facts, unit string) string {
+	if !f.linesOK {
+		return ""
+	}
+	return humanize.Int(f.lines) + unit
+}
+
+// joined joins the parts this window has; an absent figure takes its separator with it.
+func joined(sep string, parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), sep)
 }
 
 // moneySub deliberately does not put the premium share next to a dollar figure. "$4.19 per
@@ -98,7 +130,7 @@ func moneySub(f *facts) string {
 	if f.perHundred == "" || f.lineRate.LeavesOut() {
 		return scaleSub(f)
 	}
-	return fmt.Sprintf("%s per 100 lines · %s sessions", f.perHundred, humanize.Int(f.sessions))
+	return f.perHundred + " per 100 lines"
 }
 
 func costOf(f *facts) float64 {
@@ -109,13 +141,3 @@ func costOf(f *facts) float64 {
 }
 
 func costNum(f *facts) num { return num{v: costOf(f), ok: f.cost != nil} }
-
-// planMultiple scores the plan hook by the plan's own price, so a configured plan always
-// clears its threshold of 1 and competes on the strength of the rest rather than winning
-// automatically on an unbounded multiple.
-func planMultiple(f *facts) float64 {
-	if f.planCost <= 0 {
-		return 0
-	}
-	return 1
-}

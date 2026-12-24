@@ -37,7 +37,7 @@ func nearestCommit(f *Fixture, sessions []sessionSpec) Links {
 // A single confident answer is exactly what an ambiguous fixture must not accept. If this
 // ever passes, the corpus has stopped defending the property it was written for.
 func TestAForcingEngineFailsTheAmbiguousScenarios(t *testing.T) {
-	for _, name := range []string{"genuinely-ambiguous", "overlapping-users"} {
+	for _, name := range []string{"genuinely-ambiguous", "overlapping-users", "shared-identity"} {
 		t.Run(name, func(t *testing.T) {
 			s, ok := Get(name)
 			if !ok {

@@ -118,7 +118,8 @@ $ assaio-agent doctor --strict
 - `doctor` reports source coverage, format drift, store health and unpriced usage.
 
 For automation or a narrower question, use `report`, `effectiveness`, `analyze`, `recommend`,
-`reprice`, `reconcile`, `check` and `signals`. The generated [command
+`reprice`, `reconcile`, `check` and `signals`. `export` writes a window's stored records as a
+versioned NDJSON snapshot for your own tools. The generated [command
 reference](https://assaio.dev/docs/reference) is authoritative; the README omits the full flag list.
 
 ## What assaio measures
@@ -147,8 +148,11 @@ to see what your data supports. [FEATURES.md](FEATURES.md) lists shipped feature
 
 `evidence` observes attribution; it is not an outcome metric. It joins a repository's commits
 only with sessions whose rows resolved to that repository, uses bounded time proximity, labels
-results `matched`, `ambiguous` or `unmatched`, and shows competing commits. A match does not
-show that the session caused the commit. With `--github`, independent bounded repository reads
+results `matched`, `ambiguous` or `unmatched`, and shows competing commits. When the clone has a
+ git `user.email`, commits under another address appear only as alternatives unless GitHub itself
+landed them through a squash or web edit. Your commits under another address count as another
+identity. `--no-identity` turns off the comparison. A match does not show that the session caused
+the commit. With `--github`, independent bounded repository reads
 add PR and review snapshots, latest-head checks and historical suites/runs on currently listed
 commits. Details appear only for PRs named by candidates or alternatives. Counts expose missing
 and truncated layers; null means unavailable, while an explicit empty connection means known
@@ -189,8 +193,13 @@ On its normal offline analysis path, `assaio`:
 - makes no network request and has no telemetry; `evidence --github` asks GitHub for pull
   requests through your own `gh` only when you run it;
 - does not extract or store prompt text, response text or repository file contents;
-- reads commit hashes, times and content-free change counts only when `evidence` or `survival` runs,
-  and stores none of them;
+- reads commit hashes, times and content-free change counts only when `evidence` or `survival` runs
+  and stores none of them. `evidence` also reads the clone's configured git `user.email` and passes
+  it to git as an author filter. `evidence` receives no other person's address and never stores,
+  prints or sends the configured address. `--no-identity` skips that read. `survival` receives
+  author and committer names and e-mails and commit subjects from `git blame`, but no file lines.
+  It discards those details, stores and sends none of the blame output and prints only the line
+  totals from it;
 - stores token counts, model names, timestamps, pseudonymous identity and content-free activity
   counts in local SQLite;
 - pseudonymizes project and member names by default in dashboard and share output; team sync

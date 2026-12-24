@@ -46,6 +46,9 @@ type parseState struct {
 	// inCompaction marks that the previous line was a compaction marker, so the boundary and
 	// the summary Claude Code writes for one overflow count as one event.
 	inCompaction bool
+	// awaitingSummary is len(out)+1 as it stood at a boundary whose summary has not arrived, and
+	// 0 when none is open: the summary answers that boundary only while no record was added.
+	awaitingSummary int
 	// byMessage maps an API response id to the record carrying it. Claude writes one JSONL
 	// line per content block of a single response, each repeating that response's usage, so
 	// a record per line counted one request's tokens once per block.
@@ -151,12 +154,10 @@ func (st *parseState) applyLine(l *line, cf *carryForward) {
 	}
 	act := countBlocks(blocks)
 	st.markToolErrors(act.errors)
-	wasCompacting := st.inCompaction
-	if st.markCompaction(l.IsCompactSummary, l.Subtype) {
-		// st.last < 0 is the case the record path drops: a compaction before any assistant turn
-		// has nothing to attribute to. The step has to drop it too, or the two readings count
-		// different numbers of the same event.
-		if !wasCompacting && st.last >= 0 {
+	if marker, counted := st.markCompaction(l.IsCompactSummary, l.Subtype); marker {
+		// The step follows the record's count exactly, or the two readings report different
+		// numbers of the same event.
+		if counted {
 			st.steps.compaction(l)
 		}
 		return

@@ -34,12 +34,14 @@ pseudonymized-by-default Assay dashboard.
 This is a no-TLS MVP -- not production-hardened. Run it behind a reverse proxy on a network
 you trust; see internal/server's package doc for the exact boundary.
 
-SECURITY BOUNDARY (read before exposing beyond localhost): there is no TLS -- put a reverse
-proxy in front of it. Every route but the /healthz probe requires the bearer token, the dashboard included. With a
-single shared --token can read the dashboard but cannot sync usage. Configure
-server.members (one secret per keyed member digest) to accept sync v2 writes.
---addr defaults to loopback (127.0.0.1) so the server is reachable only from this
-machine unless you deliberately choose a wider address.`,
+SECURITY BOUNDARY (read before exposing beyond localhost)
+The server has no TLS -- put a reverse proxy in front of it. Every route except the
+/healthz probe requires the bearer token, including the dashboard. With a shared --token,
+clients can read the dashboard but cannot sync usage. To accept sync v2 writes, configure
+server.members with one secret per member, keyed by member digest. Clients can then read
+the dashboard and sync usage. The server ignores the shared token in this mode.
+--addr defaults to 127.0.0.1. Only this machine can reach the server unless you choose a
+wider address.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runServe(cmd, &addr, &token, &dbPath)
@@ -90,7 +92,7 @@ func newServeMigrateSyncCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cmd.Printf("sync v2 identity migration complete: %d usage rows, %d archived rows, %d labels, %d steps rekeyed; branches cleared on synced usage\n",
+			outf(cmd, "sync v2 identity migration complete: %d usage rows, %d archived rows, %d labels, %d steps rekeyed; branches cleared on synced usage\n",
 				change.Records, change.Archived, change.Labels, change.Steps)
 			return nil
 		},
@@ -161,13 +163,13 @@ func runServe(cmd *cobra.Command, addr, token, dbPath *string) error {
 		WithMembers(members).
 		WithRateLimit(cfg.Server.RateLimitPerMinute)
 
-	cmd.Printf("assaio team server listening on %s (db: %s)\n", *addr, resolvedDB)
-	cmd.Printf("identity: %s\n", srv.Identity())
+	notef(cmd, "assaio team server listening on %s (db: %s)\n", *addr, resolvedDB)
+	notef(cmd, "identity: %s\n", srv.Identity())
 	if srv.Identity() == server.ClientAsserted {
-		cmd.Println("  sync v2 is disabled with a shared token; configure server.members with one token per keyed member digest.")
+		noteln(cmd, "  sync v2 is disabled with a shared token; configure server.members with one token per keyed member digest.")
 	}
-	cmd.Println("security note: no TLS -- run behind a reverse proxy or on a trusted network.")
-	cmd.Println("Every route but /healthz requires the bearer token, the dashboard included.")
+	noteln(cmd, "security note: no TLS -- run behind a reverse proxy or on a trusted network.")
+	noteln(cmd, "Every route but /healthz requires the bearer token, the dashboard included.")
 
 	// Ctrl-C (SIGINT) or a process manager's stop signal (SIGTERM) cancels ctx, which
 	// srv.Run treats as a graceful-shutdown request.

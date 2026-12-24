@@ -50,7 +50,7 @@ func TestCaveatQuotesTheStepShareNotTheSequenceShare(t *testing.T) {
 				got, sequenceShare)
 		}
 	}
-	if !strings.Contains(got, "20 sequence(s) are excluded") {
+	if !strings.Contains(got, "The other 20 sequence(s) contributed to none of these figures") {
 		t.Errorf("Caveat() = %q, want the excluded sequence count stated alongside", got)
 	}
 }
@@ -74,5 +74,23 @@ func TestEveryScopeHasReaderFacingWording(t *testing.T) {
 		if scopeCovers[s] == "" {
 			t.Errorf("scope %q has no wording, so its caveat would print the constant", s)
 		}
+	}
+}
+
+// A run whose start is unknown is not known to be different work, so the caveat gives it a reason of
+// its own.
+func TestCaveatGivesAnUnknownStartItsOwnReason(t *testing.T) {
+	set := New([]store.Timeline{
+		seq("s1", "", entrypointCLI, origin, 4), seq("s2", "", "", origin, 4), seq("s3", "", "vscode", origin, 4),
+	})
+	v := set.Scope(Interactive)
+	got := v.Caveat()
+	for _, want := range []string{"The other 2 sequence(s) contributed to none of these figures", "because how it was started is not known", "no start this build could read", "a start it does not recognize", "more than one recorded start"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Caveat() = %q, want %q", got, want)
+		}
+	}
+	if strings.Contains(got, "a person's") {
+		t.Errorf("Caveat() = %q credits the terminal sessions to a person", got)
 	}
 }

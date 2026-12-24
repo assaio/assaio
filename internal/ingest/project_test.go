@@ -152,9 +152,12 @@ func TestTwoRepositoriesWithOneNameStayApart(t *testing.T) {
 			DedupeKey: key, Granularity: "turn", InputTokens: 10, Cwd: cwd,
 		}
 	}
-	var res Result
+	res, err := startResult(ctx, st, &skipper{full: true}, claudeTool, nil, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	recs := []usage.Record{rec(work, "1"), rec(wt, "2"), rec(filepath.Join(scratch, "apps", "mobile"), "3")}
-	if err := ingestParsed(ctx, st, newProjectCache(salt), &res, recs, 0, nil); err != nil {
+	if err := ingestParsed(ctx, newProjectCache(salt), &res, recs, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := st.Usage(ctx, time.Time{})

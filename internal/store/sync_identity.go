@@ -45,6 +45,9 @@ func (s *Store) MigrateSyncIdentity(ctx context.Context, mapping map[string]stri
 	if version != 1 {
 		return SyncIdentityChange{}, errors.New("sync store is already at protocol v2; no identity migration is pending")
 	}
+	if err := ensureLegacyArchive(ctx, tx); err != nil {
+		return SyncIdentityChange{}, err
+	}
 	if err := validateSyncMapping(ctx, tx, mapping); err != nil {
 		return SyncIdentityChange{}, err
 	}

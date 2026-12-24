@@ -146,13 +146,30 @@ records a turn's failed tool calls on a later transcript line. An end-of-turn in
 record zero errors before that line arrives. Since v0.4, a re-read raises those stored columns
 (`B68`), so `friction` can include the later errors.
 
-Since v0.14, a re-read sets an activity column to the current parse, even if that is lower than the
-stored value. This remains safe during a mid-write read: each attribution rule is monotone within
-the transcript prefix, so later lines attach to later turns and cannot reduce an emitted turn's
-edits or rework. It also lets a corrected rule update stored rows rather than keep an old, higher
-figure. Vendor token counts on `usage_record` still use the maximum because they are vendor numbers.
-Derived `session_step.tokens` does not: it sums four selected fields, and a build that corrects that
-selection updates stored rows.
+An ordinary pass, including one started by a hook, never lowers a stored activity count, so a read
+in the middle of a write is safe. It can raise counts and update step rows. For Claude Code it can
+fill in a missing name and move a time earlier, never later. A corrected name waits for a rebuild.
+Names include the model, project, entrypoint, branch, skill, sub-agent type and cache-miss reason.
+Only a rebuild can lower stored counts of lines, edits, tool calls or compactions. It must read
+every transcript the store knows about for that source that is still on disk. This lets a corrected
+rule replace an older, higher figure.
+
+`backfill` attempts a rebuild with `--full` or when the store has no record of this build reading
+any input from that source. Only an attempted rebuild blocked by an unread transcript prints a
+note. It names one such transcript and gives both possible reasons without saying which applies.
+The file is outside the log roots or cannot be opened. List every root under `sources`, make sure
+the files can be opened and run `assaio-agent backfill --full`. If the hook's shell sets
+`CLAUDE_CONFIG_DIR` and another shell does not, list both projects roots under `sources.claude`.
+Until a rebuild reads them all, corrections that lower stored activity counts wait. Any pass that
+stores a sub-agent's own turns removes the aggregate counted alongside them, even without a rebuild.
+
+Run the first `backfill` after an upgrade by hand before a hook starts it. It reads every
+transcript again, so it takes longer than a normal hook run. It can print large `restated-down=`
+and `steps-changed=` counts once. The next run reads only what changed.
+
+Vendor token counts on `usage_record` always take the maximum because they are vendor numbers.
+No pass lowers them. `session_step.tokens` sums four selected fields. A build that corrects that
+selection updates the stored rows.
 
 ```json
 "Stop": [{ "hooks": [{ "type": "command", "command": "assaio-agent backfill" }] }]
@@ -243,9 +260,10 @@ commits are sticking; it does not say which lines AI wrote. It is directional, n
 attribution: assaio counts lines but stores no code.
 
 Each run also reports the window's commit changes by **category** (test / source / docs / config /
-generated / other) and how many git labeled as reverts. These numbers come from collected commit
-observations ([ADR 0009](adr/0009-local-git-evidence-collector.md)) and feed the planned evidence
-graph. Categories use a naming heuristic. No path, branch name, or commit message leaves the repo.
+generated / other) and how many commits git labeled as reverts. The same collector
+([ADR 0009](adr/0009-local-git-evidence-collector.md)) supplies the observations `evidence` uses
+to match local sessions to commits. Nothing from the collector is stored. Categories use a naming
+heuristic. No path, branch name, or commit message leaves the repo.
 
 ## The company server
 
@@ -279,6 +297,4 @@ and migration.
 
 - **Usage** (tokens, cost, activity) syncs to the server and appears in the aggregated team
   dashboard as the live picture.
-- **Survival** runs locally and prints its result; it is **not** pushed to the server yet. The
-  roadmap's outcomes milestone adds server-side survival by correlating team-wide synced usage with
-  git and issue trackers; managed cloud comes after that.
+- **Survival** runs locally and prints its result. The result is **not** sent to the server.

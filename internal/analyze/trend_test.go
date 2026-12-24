@@ -248,17 +248,18 @@ func TestTokensTrendIgnoresASourceWithNoTokenCounter(t *testing.T) {
 	}
 }
 
-// TestAdoptionAndThroughputShareTrendComputation: given the same Usage/Now/Recent, adoption's and
-// throughput's week-over-week figures must agree exactly (same helper, same numbers).
-func TestAdoptionAndThroughputShareTrendComputation(t *testing.T) {
-	in := BuildInput(trendRows(), nil, testPrices(), trendTestNow, 7*24*time.Hour, Delegation{})
+// TestAdoptionAndBurnShareTrendComputation: given the same Usage/Now/Recent, adoption's and
+// burn-anomaly's week-over-week figures must agree exactly (same helper, same numbers).
+func TestAdoptionAndBurnShareTrendComputation(t *testing.T) {
+	rows := []store.UsageRow{trendRow("2026-07-10", "claude-code", 0, 3000), trendRow("2026-07-01", "claude-code", 0, 2000), running("claude-code")}
+	in := BuildInput(rows, nil, testPrices(), trendTestNow, 7*24*time.Hour, Delegation{})
 	adoptionResult := mustGet(t, "adoption").Analyze(in)
-	throughputResult := mustGet(t, "throughput").Analyze(in)
+	burnResult := mustGet(t, burnName).Analyze(in)
 
-	adoptionTrend := findFigure(t, adoptionResult.Figures, linesTrend.label)
-	throughputTrend := findFigure(t, throughputResult.Figures, linesTrend.label)
-	if adoptionTrend != throughputTrend {
-		t.Fatalf("adoption trend figure %+v != throughput trend figure %+v", adoptionTrend, throughputTrend)
+	adoptionTrend := findFigure(t, adoptionResult.Figures, tokensTrend.label)
+	burnTrend := findFigure(t, burnResult.Figures, tokensTrend.label)
+	if adoptionTrend != burnTrend || adoptionTrend.Value != "+50%" {
+		t.Fatalf("adoption trend figure %+v, burn trend figure %+v, want both +50%%", adoptionTrend, burnTrend)
 	}
 }
 

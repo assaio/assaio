@@ -105,3 +105,41 @@ func TestSyncedRestateKeepsTheEarliestTime(t *testing.T) {
 		t.Fatalf("ts = %q, want the earlier %q", ts, want)
 	}
 }
+
+// TestAPushSettlesATurnWhateverItsSession: a push carries the member's own settled rows, so a later
+// push is a correction even when their store filed the turn under another carrier's session, while a
+// turn repeated inside one push is a second carrier of it.
+func TestAPushSettlesATurnWhateverItsSession(t *testing.T) {
+	tests := []struct {
+		name   string
+		pushes [][]int64
+		want   int64
+	}{
+		{"a later push lowers the figure", [][]int64{{9}, {3}}, 3},
+		{"a repeat inside one push does not", [][]int64{{9, 3}}, 9},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			st := openTempStore(t)
+			for i, push := range tt.pushes {
+				var recs []usage.Record
+				for _, lines := range push {
+					r := syncedTurn(10, lines, "m")
+					r.SessionID = []string{"s1", "s2"}[i]
+					recs = append(recs, r)
+				}
+				if _, err := st.InsertSynced(ctx, recs); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var lines int64
+			if err := st.db.QueryRowContext(ctx, `SELECT lines_added FROM usage_record`).Scan(&lines); err != nil {
+				t.Fatal(err)
+			}
+			if lines != tt.want {
+				t.Fatalf("lines = %d, want %d", lines, tt.want)
+			}
+		})
+	}
+}

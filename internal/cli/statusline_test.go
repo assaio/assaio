@@ -230,3 +230,15 @@ func TestStatuslineWithholdsLinesFromASourceThatNeverRecordsThem(t *testing.T) {
 		t.Fatalf("statusline = %q, a structural silence must never render as a zero", got)
 	}
 }
+
+// TestStatuslineSaysASourceWithNoTokenCounterRan: Antigravity CLI publishes no token counter, so a
+// day spent in it has no token figure, which is neither zero tokens nor a day without use.
+func TestStatuslineSaysASourceWithNoTokenCounterRan(t *testing.T) {
+	seedLocalStore(t, []usage.Record{{
+		Tool: "agy", SessionID: "s1", Timestamp: startOfLocalDay(time.Now()).UTC(), Edits: 3, DedupeKey: "1",
+	}})
+	got := runStatuslineCmd(t)
+	if !strings.Contains(got, "— "+cliCatalog.StatuslineTokens) || strings.Contains(got, cliCatalog.StatuslineNothingToday) {
+		t.Fatalf("statusline = %q, want a dash for the tokens of a day that had usage", got)
+	}
+}

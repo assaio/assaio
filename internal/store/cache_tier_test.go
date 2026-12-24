@@ -227,7 +227,7 @@ func TestUpgradeArchivesRatherThanDestroysClaudeHistory(t *testing.T) {
 	if rows != 1 {
 		t.Fatalf("archive holds %d rows, want the pre-0.12 row kept aside", rows)
 	}
-	if err := up.DropLegacyArchive(ctx); err != nil {
+	if err := dropLegacyArchive(ctx, up); err != nil {
 		t.Fatal(err)
 	}
 	if rows, err := up.LegacyArchiveRows(ctx); err != nil || rows != 0 {

@@ -79,8 +79,9 @@ var scenarios = []Scenario{
 	},
 	{
 		Name: "overlapping-users",
-		Defends: "a commit observation carries no author, so two people working the same window " +
-			"cannot be separated by identity and the ambiguity has to be reported",
+		Defends: "a clone with no configured identity cannot say whose commit is whose, so two people " +
+			"working the same window are not separated and the ambiguity has to be reported",
+		NoIdentity: true,
 		Commits: []commitSpec{
 			{Tag: "c1", Files: []string{"internal/app/one.go"}, At: hour + 5*time.Minute, Author: "Alice <alice@assaio.test>"},
 			{Tag: "c2", Files: []string{"internal/app/two.go"}, At: hour + 6*time.Minute, Author: "Bob <bob@assaio.test>"},

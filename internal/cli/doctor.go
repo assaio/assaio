@@ -45,10 +45,10 @@ reach it.`,
 
 			scans := scanSources(home, &cfg.Sources)
 			for i := range scans {
-				cmd.Print(doctorLine(&scans[i]))
+				out(cmd, doctorLine(&scans[i]))
 			}
 
-			cmd.Printf("plugins:      %s\n", pluginCountLabel(cfg.Plugins))
+			outf(cmd, "plugins:      %s\n", pluginCountLabel(cfg.Plugins))
 
 			// --db is what lets an operator diagnose the store their whole team pushes into
 			// (B174): size, reclaimable space, growth and retention were readable for a local
@@ -68,20 +68,24 @@ reach it.`,
 			}
 			warnings, storeFailures := doctorStore(cmd, home, dbPath, since, cfg.Since, cfg.Pricing.UnpricedCeiling(), cfg.Trace.HorizonDays)
 
-			cmd.Println(doctorPricingLine(pricing.Info()))
-			cmd.Print(doctorDepthSection(scans))
+			outln(cmd, doctorPricingLine(pricing.Info()))
+			out(cmd, doctorDepthSection(scans))
 
-			cmd.Println("\ncaveats:")
-			cmd.Println("  - Claude input_tokens can be a streaming placeholder; totals may diverge from the Console.")
-			cmd.Println("  - Codex reasoning tokens are reported but assumed included in output for cost.")
-			cmd.Println("  - The price table carries no long-context (e.g. [1m]) rate, so cost for a very")
-			cmd.Println("    long-context session is an under-estimate. The 1-hour cache-write tier is priced.")
-			cmd.Println("  - Days and week-over-week windows are bucketed in UTC; late local-evening work may land on the")
-			cmd.Println("    next UTC day.")
-			cmd.Println("  - Activity counts (lines/edits/rework), not tokens or cost, read low on a session ingested")
-			cmd.Println("    while it was still being written; the next backfill restates them upward, never downward,")
-			cmd.Println("    so a count that first came out too high stays.")
-			cmd.Println("  - All on-disk log formats are internal and may change between tool versions.")
+			outln(cmd, "\ncaveats:")
+			outln(cmd, "  - Claude input_tokens can be a streaming placeholder; totals may diverge from the Console.")
+			outln(cmd, "  - Codex reasoning tokens are reported but assumed included in output for cost.")
+			outln(cmd, "  - The price table lists higher long-context rates for some models. assaio prices daily")
+			outln(cmd, "    totals, which omit individual request sizes. It uses the base rate for every request.")
+			outln(cmd, "    This understates the cost of requests above a model's long-context threshold.")
+			outln(cmd, "    One-hour cache writes use their own rate.")
+			outln(cmd, "  - Days and week-over-week windows are bucketed in UTC; late local-evening work may land on the")
+			outln(cmd, "    next UTC day.")
+			outln(cmd, "  - A mid-write read can miss lines, edits, rework, tool calls or tokens (e.g. Claude Code")
+			outln(cmd, "    output) and understate cost. The next backfill raises low counts. No run lowers tokens.")
+			outln(cmd, "    Only a rebuild can lower activity counts. Run backfill --full or use a new version's")
+			outln(cmd, "    first backfill for that source. The log roots must cover all its previously read logs")
+			outln(cmd, "    still on disk, and every log found must open.")
+			outln(cmd, "  - All on-disk log formats are internal and may change between tool versions.")
 			failures := append(strictFailures(warnings, scans), storeFailures...)
 			if strict && len(failures) > 0 {
 				return fmt.Errorf("strict check failed: %s", strings.Join(failures, "; "))
@@ -120,7 +124,7 @@ func doctorLine(sc *sourceScan) string {
 			line += fmt.Sprintf("  hint: configured path(s) not found: %v\n", missing)
 		}
 	}
-	return line
+	return line + sc.note
 }
 
 // doctorFreshnessLabel reports when each source was last ingested: how current the stored

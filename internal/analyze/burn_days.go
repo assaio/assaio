@@ -3,6 +3,8 @@ package analyze
 import (
 	"sort"
 
+	"github.com/assaio/assaio/internal/parser"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -29,6 +31,14 @@ func tokensPerDay(rows []store.UsageRow) []dayBurn {
 
 // medianTokens is the middle day's burn, the baseline every spike is measured against.
 func medianTokens(days []dayBurn) int64 { return int64(medianOf(burnValues(days))) }
+
+// readTokensTrend is the week-over-week token comparison every surface publishing it shares. Its
+// floor is one typical day of this window: a week that burned less than a single ordinary day
+// holds too little for its direction to mean anything.
+func readTokensTrend(in *Input) trend {
+	days := tokensPerDay(report.UsageAnswering(in.Usage, parser.SignalTokensTotal))
+	return readTrend(in, tokensTrend, medianTokens(days))
+}
 
 func burnValues(days []dayBurn) []float64 {
 	out := make([]float64, len(days))

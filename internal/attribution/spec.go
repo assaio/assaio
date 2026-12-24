@@ -80,6 +80,9 @@ type Fixture struct {
 	Changes *PullRequests
 	Listed  []string
 	Fetched []event.Event
+	// Authorship is what the clone's configured identity says about Commits and Fetched, read
+	// through the reader `evidence` uses.
+	Authorship Authorship
 }
 
 // Hash is the commit git created for tag, or "" when the scenario has no such commit.

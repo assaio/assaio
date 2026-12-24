@@ -3,11 +3,6 @@
 package report
 
 import (
-	"fmt"
-	"slices"
-	"strings"
-
-	"github.com/assaio/assaio/internal/label"
 	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/pricing"
 	"github.com/assaio/assaio/internal/store"
@@ -31,11 +26,21 @@ type Row struct {
 	// because a session aggregate summed into a per-turn total reads as per-turn, and
 	// nothing downstream could tell the difference otherwise.
 	Granularity string `json:"granularity"`
-	// In, Out, CacheRead, CacheWrite, Reasoning are summed token counts.
-	In         int64 `json:"in"`
-	Out        int64 `json:"out"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
+	// In, Out, CacheRead and CacheWrite are the terms a token total and a cost add up: 0 where
+	// nothing was recorded, so none is the figure a reader is shown. The Recorded fields are.
+	In         int64 `json:"-"`
+	Out        int64 `json:"-"`
+	CacheRead  int64 `json:"-"`
+	CacheWrite int64 `json:"-"`
+	// InRecorded, OutRecorded and CacheReadRecorded are nil where no source behind the row keeps
+	// that counter: Antigravity CLI publishes none of them.
+	InRecorded        *int64 `json:"in"`
+	OutRecorded       *int64 `json:"out"`
+	CacheReadRecorded *int64 `json:"cache_read"`
+	// CacheWriteRecorded is CacheWrite where a source behind the row keeps a cache-write
+	// counter, and nil where none does: Codex and Gemini CLI publish no such counter, and a zero
+	// would claim they wrote nothing to cache.
+	CacheWriteRecorded *int64 `json:"cache_write"`
 	// CacheWrite1h is the part of CacheWrite bought at the 1-hour cache lifetime, billed at its
 	// own rate -- a subset, never added to it. It is nil when no source behind the row states
 	// the tier: those writes are billed at the standard rate, and a zero would claim every one
@@ -44,7 +49,12 @@ type Row struct {
 	// CacheWriteTiered is the part of CacheWrite from sources that state the tier, which is
 	// the only population CacheWrite1h can be a share of.
 	CacheWriteTiered int64 `json:"cache_write_tiered"`
-	Reasoning        int64 `json:"reasoning"`
+	// Reasoning is the part of Out spent thinking, a subset never added to it. It is nil when no
+	// source behind the row counts it apart from the rest of its output.
+	Reasoning *int64 `json:"reasoning"`
+	// OutReasoningCounted is the part of Out from sources that count reasoning apart, which is the
+	// only population Reasoning can be a share of.
+	OutReasoningCounted int64 `json:"out_reasoning_counted"`
 	// Cost is the USD cost computed from the pricing table; nil when the model is unpriced.
 	Cost *float64 `json:"cost"`
 	// Priced reports whether Cost was computed from a known model price.
@@ -103,7 +113,15 @@ func build(rows []store.UsageRow, t pricing.Table, id MemberIdentity) []Row {
 			Day: u.Day, Tool: u.Tool, Model: u.Model, Project: u.Project, Entrypoint: u.Entrypoint, Member: u.Member,
 			Granularity: u.Granularity, Tokened: parser.Answers(u.Tool, parser.SignalTokensTotal),
 			In: u.In, Out: u.Out, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
-			Reasoning: u.Reasoning, Task: u.Task, Outcome: u.Outcome, Difficulty: u.Difficulty,
+			InRecorded:         recordedCount(u.Tool, parser.SignalTokensInput, u.In),
+			OutRecorded:        recordedCount(u.Tool, parser.SignalTokensOutput, u.Out),
+			CacheReadRecorded:  recordedCount(u.Tool, parser.SignalTokensCacheRead, u.CacheRead),
+			CacheWriteRecorded: recordedCount(u.Tool, parser.SignalTokensCacheWrite, u.CacheWrite),
+			Reasoning:          recordedCount(u.Tool, parser.SignalTokensReasoning, u.Reasoning),
+			Task:               u.Task, Outcome: u.Outcome, Difficulty: u.Difficulty,
+		}
+		if r.Reasoning != nil {
+			r.OutReasoningCounted = u.Out
 		}
 		if parser.Answers(u.Tool, parser.SignalTokensCacheWrite1h) {
 			long := u.CacheWrite1h
@@ -122,74 +140,4 @@ func build(rows []store.UsageRow, t pricing.Table, id MemberIdentity) []Row {
 	}
 	resolveMembers(out, id)
 	return out
-}
-
-// validDims are the dimensions Aggregate accepts for --by, in canonical order. The three
-// annotation axes only carry a value when the caller read usage through
-// store.UsageByLabel; see usageForDim in internal/cli.
-var validDims = []string{
-	"day", "project", "tool", "model", "entrypoint",
-	label.Task, label.Outcome, label.Difficulty,
-}
-
-// refusedDims are dimensions this tool will not group by, each with the reason. Grouping by
-// member is the per-named-individual ranking BACKLOG.md's Refusals rule out, on every format;
-// the dashboard removed the same figure in v0.14 (B141).
-var refusedDims = map[string]string{
-	"member": "assaio does not rank named individuals by output or spend, and a pseudonym is not " +
-		"anonymous to a colleague who knows the roster. For how far AI use has spread across a team, " +
-		"the dashboard's team panel shows per-member engagement and the team's own totals",
-}
-
-// DimError reports why by cannot be grouped on, or nil when it can. Refusals are separated
-// from typos because they are different answers: one is a dimension that does not exist, the
-// other is one that does and will not be printed.
-func DimError(by string) error {
-	if reason, refused := refusedDims[by]; refused {
-		return fmt.Errorf("--by %s is not available: %s", by, reason)
-	}
-	if !slices.Contains(validDims, by) {
-		return fmt.Errorf("unknown dimension %q (want one of %s)", by, strings.Join(validDims, ", "))
-	}
-	return nil
-}
-
-// dimValue returns r's value for one of validDims.
-func dimValue(r *Row, by string) string {
-	switch by {
-	case "day":
-		return r.Day
-	case "project":
-		return r.Project
-	case "tool":
-		return r.Tool
-	case "model":
-		return r.Model
-	case "entrypoint":
-		return r.Entrypoint
-	case label.Task:
-		return orUnlabeled(r.Task)
-	case label.Outcome:
-		return orUnlabeled(r.Outcome)
-	case label.Difficulty:
-		return orUnlabeled(r.Difficulty)
-	default:
-		return ""
-	}
-}
-
-// orUnlabeled names the group usage from a session nobody marked belongs to. It is a real
-// group with a real name, never an omitted row: most usage is unannotated, and hiding it
-// would present a slice of the window as the whole of it.
-func orUnlabeled(v string) string {
-	if v == "" {
-		return label.Unlabeled
-	}
-	return v
-}
-
-// IsLabelDim reports whether by groups on a session annotation, which is what tells a
-// caller to read usage through store.UsageByLabel rather than store.Usage.
-func IsLabelDim(by string) bool {
-	return by == label.Task || by == label.Outcome || by == label.Difficulty
 }

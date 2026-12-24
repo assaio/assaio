@@ -182,3 +182,23 @@ func TestDoctorCountsSubAgentTranscripts(t *testing.T) {
 		t.Fatalf("doctor must report both counts, so they add up to what backfill reads: %q", s)
 	}
 }
+
+func TestDoctorAndExplainStateThatLongContextRatesAreNotApplied(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	for _, args := range [][]string{{"doctor"}, {"explain", "cache-hygiene"}} {
+		t.Run(args[0], func(t *testing.T) {
+			out, err := runCommand(t, args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out, "The price table lists higher long-context rates") {
+				t.Fatalf("output = %q, want the caveat to say the table lists long-context rates", out)
+			}
+		})
+	}
+}

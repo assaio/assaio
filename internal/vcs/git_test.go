@@ -6,10 +6,16 @@ import "testing"
 // blamed at its current name -- otherwise its lines count as added but never as surviving.
 func TestNumstatPath(t *testing.T) {
 	cases := map[string]string{
+		"":                      "",
 		"foo.go":                "foo.go",
 		"old.go => new.go":      "new.go",
 		"src/{old => new}/f.go": "src/new/f.go",
 		"{a => b}":              "b",
+		"a/{b => }/f.go":        "a/f.go",
+		"a/{ => b}/f.go":        "a/b/f.go",
+		"a/b/{c/d => }/e/f.go":  "a/b/e/f.go",
+		"a/b/{ => c/d}/e/f.go":  "a/b/c/d/e/f.go",
+		"a/b/f.go => f.go":      "f.go",
 	}
 	for in, want := range cases {
 		if got := numstatPath(in); got != want {

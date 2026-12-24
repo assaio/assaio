@@ -41,6 +41,7 @@ assaio-agent digest --weekly > "$out"
 # Post it wherever your team reads things. --dry-run first if you are still tuning the window:
 # it prints the digest without recording this run as the basis the next one compares against.
 body=$(assaio-agent digest --weekly)
+[ -n "$body" ] || exit 0
 curl -fsS -X POST -H 'Content-Type: application/json' \
   --data "$(jq -Rn --arg t "$body" '{text:$t}')" \
   "$WEBHOOK_URL"

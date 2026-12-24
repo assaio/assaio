@@ -52,7 +52,7 @@ func TestAnUnreadableListedCommitExplainsAnEmptySession(t *testing.T) {
 			prs := tt.prs
 			prs.Requests = []event.Event{pullRequest(1, event.ChangeOpen, tt.updated, "", 1, 1)}
 			prs.Listings = []event.Event{listed(1, gone)}
-			results := Match([]Session{session}, tt.commits, nil, epoch.Add(10*day))
+			results := Match([]Session{session}, tt.commits, nil, epoch.Add(10*day), Authorship{})
 			LinkChanges(results, tt.commits, &prs)
 			if results[0].Reason != tt.want || results[0].Status != statusUnmatched {
 				t.Fatalf("result = %s reason %q, want unmatched with %q", results[0].Status, results[0].Reason, tt.want)
@@ -94,8 +94,8 @@ func TestOneChangeNeedsEveryCandidateInIt(t *testing.T) {
 func TestLinkingChangesNoVerdict(t *testing.T) {
 	session := Session{ID: "s1", Project: "repo", StartedAt: epoch, EndedAt: epoch.Add(hour)}
 	commits := []event.Event{commitEvent(hashOf("a"), epoch.Add(2*hour)), commitEvent(hashOf("b"), epoch.Add(3*hour))}
-	before := Match([]Session{session}, commits, nil, epoch.Add(10*day))
-	after := Match([]Session{session}, commits, nil, epoch.Add(10*day))
+	before := Match([]Session{session}, commits, nil, epoch.Add(10*day), Authorship{})
+	after := Match([]Session{session}, commits, nil, epoch.Add(10*day), Authorship{})
 	LinkChanges(after, commits, &PullRequests{
 		Requests: []event.Event{pullRequest(7, event.ChangeOpen, epoch.Add(4*hour), "", 2, 2)},
 		Listings: []event.Event{listed(7, hashOf("a")), listed(7, hashOf("b"))},
@@ -104,7 +104,7 @@ func TestLinkingChangesNoVerdict(t *testing.T) {
 		t.Fatalf("change = %d, want both candidates' one pull request #7", after[0].Change)
 	}
 	if after[0].Status != before[0].Status || after[0].Ambiguous != before[0].Ambiguous ||
-		after[0].Confidence != before[0].Confidence || Summarize(after) != Summarize(before) {
+		after[0].Confidence != before[0].Confidence || !reflect.DeepEqual(Summarize(after), Summarize(before)) {
 		t.Fatalf("linking moved the verdict: %s/%v/%s -> %s/%v/%s", before[0].Status, before[0].Ambiguous,
 			before[0].Confidence, after[0].Status, after[0].Ambiguous, after[0].Confidence)
 	}
@@ -124,7 +124,7 @@ func TestTheChangesBlockCountsEveryAbsence(t *testing.T) {
 		Unreadable: []string{hashOf("e")}, BeforeWindow: []string{hashOf("g")},
 		ObservedAt: epoch.Add(10 * day), ReadBackTo: epoch.Add(-day),
 	}
-	results := Match([]Session{session}, []event.Event{mine}, nil, epoch.Add(10*day))
+	results := Match([]Session{session}, []event.Event{mine}, nil, epoch.Add(10*day), Authorship{})
 	LinkChanges(results, []event.Event{mine}, prs)
 	got := ChangesOf(prs, results, "gh")
 	want := Changes{
@@ -195,7 +195,7 @@ func TestACandidateLineNeverCarriesAState(t *testing.T) {
 		Listings:   []event.Event{listed(98, hashOf("a"))},
 		ObservedAt: epoch.Add(10 * day),
 	}
-	results := Match([]Session{session}, commits, nil, epoch.Add(10*day))
+	results := Match([]Session{session}, commits, nil, epoch.Add(10*day), Authorship{})
 	LinkChanges(results, commits, prs)
 	var out strings.Builder
 	doc := Document{Algorithm: AlgorithmChanges, Results: results, Changes: ChangesOf(prs, results, "gh")}
@@ -209,7 +209,7 @@ func TestACandidateLineNeverCarriesAState(t *testing.T) {
 		"state as gh reported it at",
 		"the pull request's outcome, not a session's",
 		"    #98 merged",
-		"compare it only with another session-commit/v3 document",
+		"compare it only with another " + AlgorithmChanges + " document",
 		"A merged pull request says the change landed, not that this session's lines are in it.",
 	} {
 		if !strings.Contains(text, want) {
@@ -238,8 +238,8 @@ func TestTheOfflineFooterSaysPullRequestsNeedTheFlag(t *testing.T) {
 func TestAV3CandidateInNoListSaysSo(t *testing.T) {
 	session := Session{ID: "s1", Project: "repo", StartedAt: epoch, EndedAt: epoch.Add(hour)}
 	commits := []event.Event{commitEvent(hashOf("a"), epoch.Add(30*time.Minute))}
-	offline := Match([]Session{session}, commits, nil, epoch.Add(10*day))
-	linked := Match([]Session{session}, commits, nil, epoch.Add(10*day))
+	offline := Match([]Session{session}, commits, nil, epoch.Add(10*day), Authorship{})
+	linked := Match([]Session{session}, commits, nil, epoch.Add(10*day), Authorship{})
 	LinkChanges(linked, commits, &PullRequests{})
 	for name, tt := range map[string]struct {
 		results []Result

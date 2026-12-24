@@ -1,0 +1,659 @@
+{
+ "note": "Finite, non-random samples; not rates. Events are counted over listed nodes only (last 100 per PR), deduplicated by PR number.",
+ "repositories": {
+  "Azure/azure-rest-api-specs": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 28,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 25,
+    "APPROVED": 3
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "ClickHouse/ClickHouse": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 366,
+   "byPreviousReviewState": {
+    "APPROVED": 355,
+    "CHANGES_REQUESTED": 11
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 42
+  },
+  "DefinitelyTyped/DefinitelyTyped": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 1,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "Homebrew/homebrew-core": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 40,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 12,
+    "APPROVED": 28
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 32,
+   "createdAtNull": 0,
+   "maxFilteredCount": 5
+  },
+  "MetaMask/core": {
+   "prsSampled": 300,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 300
+   },
+   "listedDismissalEvents": 422,
+   "byPreviousReviewState": {
+    "APPROVED": 402,
+    "CHANGES_REQUESTED": 20
+   },
+   "reviewNull": 1,
+   "reviewCommitNull": 132,
+   "createdAtNull": 0,
+   "maxFilteredCount": 25
+  },
+  "MetaMask/metamask-extension": {
+   "prsSampled": 600,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 600
+   },
+   "listedDismissalEvents": 1868,
+   "byPreviousReviewState": {
+    "APPROVED": 1797,
+    "CHANGES_REQUESTED": 71
+   },
+   "reviewNull": 312,
+   "reviewCommitNull": 112,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1240
+  },
+  "MetaMask/metamask-mobile": {
+   "prsSampled": 400,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 400
+   },
+   "listedDismissalEvents": 1375,
+   "byPreviousReviewState": {
+    "APPROVED": 1326,
+    "CHANGES_REQUESTED": 49
+   },
+   "reviewNull": 63,
+   "reviewCommitNull": 138,
+   "createdAtNull": 0,
+   "maxFilteredCount": 66
+  },
+  "NixOS/nixpkgs": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 33,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 32,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 30,
+   "createdAtNull": 0,
+   "maxFilteredCount": 4
+  },
+  "WordPress/gutenberg": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 36,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 33,
+    "APPROVED": 3
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 7,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "angular/angular": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 41,
+   "byPreviousReviewState": {
+    "APPROVED": 10,
+    "CHANGES_REQUESTED": 31
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 38,
+   "createdAtNull": 0,
+   "maxFilteredCount": 4
+  },
+  "apache/airflow": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 200
+   },
+   "listedDismissalEvents": 42,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 36,
+    "APPROVED": 6
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 28,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "apache/arrow": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 4,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 3,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 4,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "apache/superset": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 17,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 14,
+    "APPROVED": 3
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "aws/aws-cdk": {
+   "prsSampled": 162,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 162
+   },
+   "listedDismissalEvents": 503,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 461,
+    "APPROVED": 42
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 24
+  },
+  "backstage/backstage": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 10,
+   "byPreviousReviewState": {
+    "APPROVED": 3,
+    "CHANGES_REQUESTED": 7
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "bevyengine/bevy": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 0,
+   "byPreviousReviewState": {},
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 0
+  },
+  "cockroachdb/cockroach": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 4,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 4
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "dotnet/runtime": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 11,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 10,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "elastic/elasticsearch": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 12,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 10,
+    "APPROVED": 2
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "elastic/kibana": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 15,
+   "byPreviousReviewState": {
+    "APPROVED": 3,
+    "CHANGES_REQUESTED": 12
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "electron/electron": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 33,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 30,
+    "APPROVED": 3
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "envoyproxy/envoy": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 304,
+   "byPreviousReviewState": {
+    "APPROVED": 281,
+    "CHANGES_REQUESTED": 23
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 17,
+   "createdAtNull": 0,
+   "maxFilteredCount": 8
+  },
+  "facebook/react-native": {
+   "prsSampled": 0,
+   "queryShapes": {},
+   "listedDismissalEvents": 0,
+   "byPreviousReviewState": {},
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 0
+  },
+  "flutter/flutter": {
+   "prsSampled": 296,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 296
+   },
+   "listedDismissalEvents": 118,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 9,
+    "APPROVED": 109
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 69,
+   "createdAtNull": 0,
+   "maxFilteredCount": 10
+  },
+  "getsentry/sentry": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 23,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 19,
+    "APPROVED": 4
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 4,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "github/docs": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 5
+   },
+   "listedDismissalEvents": 89,
+   "byPreviousReviewState": {
+    "APPROVED": 87,
+    "CHANGES_REQUESTED": 2
+   },
+   "reviewNull": 25,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 11
+  },
+  "grafana/grafana": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 33,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 17,
+    "APPROVED": 16
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 2,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "hashicorp/terraform-provider-aws": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 12,
+   "byPreviousReviewState": {
+    "APPROVED": 6,
+    "CHANGES_REQUESTED": 6
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 3,
+   "createdAtNull": 0,
+   "maxFilteredCount": 3
+  },
+  "hashicorp/terraform-provider-azurerm": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 87,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 66,
+    "APPROVED": 21
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 4
+  },
+  "home-assistant/core": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 50
+   },
+   "listedDismissalEvents": 205,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 204,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 4,
+   "createdAtNull": 0,
+   "maxFilteredCount": 9
+  },
+  "istio/istio": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 27,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 26,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 16,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "kubernetes/kubernetes": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 0,
+   "byPreviousReviewState": {},
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 0
+  },
+  "llvm/llvm-project": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 14,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 11,
+    "APPROVED": 3
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 7,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "microsoft/TypeScript": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 11,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 7,
+    "APPROVED": 4
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "microsoft/vscode": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 35
+   },
+   "listedDismissalEvents": 96,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 19,
+    "APPROVED": 77
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 12
+  },
+  "nodejs/node": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 73,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 62,
+    "APPROVED": 11
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 64,
+   "createdAtNull": 0,
+   "maxFilteredCount": 6
+  },
+  "open-telemetry/opentelemetry-collector-contrib": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 14,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 9,
+    "APPROVED": 5
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 3,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "opensearch-project/OpenSearch": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 7,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 3,
+    "APPROVED": 4
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "paritytech/polkadot-sdk": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 18,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 9,
+    "APPROVED": 9
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "ray-project/ray": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 14,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 13,
+    "APPROVED": 1
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 3,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  },
+  "rust-lang/rust": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100
+   },
+   "listedDismissalEvents": 3,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 1,
+    "APPROVED": 2
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 1,
+   "createdAtNull": 0,
+   "maxFilteredCount": 1
+  },
+  "tensorflow/tensorflow": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 268,
+   "byPreviousReviewState": {
+    "CHANGES_REQUESTED": 14,
+    "APPROVED": 254
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 18
+  },
+  "vercel/next.js": {
+   "prsSampled": 100,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 100,
+    "discover-search.graphql search sort:comments-desc comments:>80": 48
+   },
+   "listedDismissalEvents": 95,
+   "byPreviousReviewState": {
+    "APPROVED": 43,
+    "CHANGES_REQUESTED": 52
+   },
+   "reviewNull": 1,
+   "reviewCommitNull": 7,
+   "createdAtNull": 0,
+   "maxFilteredCount": 40
+  },
+  "zed-industries/zed": {
+   "prsSampled": 200,
+   "queryShapes": {
+    "discover-search.graphql search sort:comments-desc": 200
+   },
+   "listedDismissalEvents": 14,
+   "byPreviousReviewState": {
+    "APPROVED": 3,
+    "CHANGES_REQUESTED": 11
+   },
+   "reviewNull": 0,
+   "reviewCommitNull": 0,
+   "createdAtNull": 0,
+   "maxFilteredCount": 2
+  }
+ }
+}

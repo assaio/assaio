@@ -24,7 +24,7 @@ func runMarkList(cmd *cobra.Command, st *store.Store, since string) error {
 		return err
 	}
 	if len(sessions) == 0 {
-		cmd.Println(emptyStoreHint(cmd, "No sessions in this window."))
+		noteln(cmd, emptyStoreHint(cmd, "No sessions in this window."))
 		return nil
 	}
 	sort.Slice(sessions, func(i, j int) bool { return sessions[i].LastTs.After(sessions[j].LastTs) })

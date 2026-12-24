@@ -19,7 +19,7 @@ func TestTheRatioTravelsOnlyWhereItsNoteCan(t *testing.T) {
 	blindRow := store.UsageRow{Tool: "gemini-cli", Model: "m", In: 3000}
 	basis := func(rows ...store.UsageRow) report.LineRateBasis { return report.BuildInventory(rows, tbl).LineRate }
 
-	full := facts{sessions: 3, tokens: 1000, lines: 40, linesOK: true}
+	full := facts{sessions: 3, tokens: 1000, tokensOK: true, lines: 40, linesOK: true}
 	full.lineRate = basis(lines)
 	full.perHundred = perHundred(&full)
 
@@ -27,7 +27,17 @@ func TestTheRatioTravelsOnlyWhereItsNoteCan(t *testing.T) {
 	mixed.lineRate = basis(lines, blindRow)
 	mixed.perHundred = perHundred(&mixed)
 
-	blind := facts{sessions: 3, tokens: 3000}
+	// Two models on one day and project of a session-credited source, one of them unpriced: its
+	// lines pair with no one cost, so the whole group is left out.
+	shared := full
+	shared.lineRate = basis(
+		lines,
+		store.UsageRow{Tool: "copilot-cli", Model: "m", In: 500, LinesAdded: 9},
+		store.UsageRow{Tool: "copilot-cli", Model: "unpriced", In: 500},
+	)
+	shared.perHundred = perHundred(&shared)
+
+	blind := facts{sessions: 3, tokens: 3000, tokensOK: true}
 	blind.lineRate = basis(blindRow)
 	blind.perHundred = perHundred(&blind)
 
@@ -40,6 +50,7 @@ func TestTheRatioTravelsOnlyWhereItsNoteCan(t *testing.T) {
 	}{
 		{"covers everything", full, true, true, true, "not a bill", ""},
 		{"leaves usage out", mixed, false, false, true, "75% of tokens left out", ""},
+		{"leaves shared usage out", shared, false, false, true, "50% of tokens left out", ""},
 		{"no source records lines", blind, false, false, false, "", "0 lines"},
 	}
 	for _, tt := range tests {

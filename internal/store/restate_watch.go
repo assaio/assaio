@@ -10,11 +10,11 @@ import (
 	"github.com/assaio/assaio/internal/usage"
 )
 
-// Restated is what one InsertLocal call's re-reads changed on rows that already existed. From
-// the store's side a corrected rule landing and a parser regression look identical, so both
-// are counted rather than left to be inferred from a figure that quietly moved.
+// Restated is what one pass's re-reads changed on rows that already existed, first state against
+// last. From the store's side a corrected rule landing and a parser regression look identical, so
+// both are counted rather than left to be inferred from a figure that quietly moved.
 type Restated struct {
-	// Lowered is rows on which an assigned activity figure went down.
+	// Lowered is rows that ended the pass with an activity figure below the one they began it with.
 	Lowered int
 	// Identity is rows whose stored identity a re-read replaced or declined to report.
 	Identity IdentityChanges
@@ -23,11 +23,11 @@ type Restated struct {
 // IdentityChanges counts rows by the identity column a re-read changed. A row changing two
 // counted columns counts once in Rows and once in each; Project includes a subpath-only change
 // and a repository replaced by another under the same name, and Label is skill, agent and
-// cache-miss reason together. Filling a blank is not a change: a
-// session read while it is still being written fills names later as a matter of course.
+// cache-miss reason together. Filling a blank is not a change: a session read while it is still
+// being written fills names later as a matter of course.
 type IdentityChanges struct {
 	Rows, Model, TS, Project, Entrypoint, Branch, Label int
-	// Kept is rows on which a stored name was kept because the re-read offered none -- what a
+	// Kept is rows on which a stored name was kept because no file of the pass offered one -- what a
 	// parser that stopped reading a field looks like. Never applied, only counted.
 	Kept int
 }
@@ -141,7 +141,7 @@ func identityChanges(s *identityRow, r *usage.Record, repoID int64) IdentityChan
 // every other source takes the re-read's.
 func movesTime(stored string, r *usage.Record) bool {
 	offered := r.Timestamp.UTC().Format(time.RFC3339)
-	if r.Tool == "claude-code" {
+	if r.Tool == claudeCodeTool {
 		return offered < stored
 	}
 	return offered != stored
@@ -150,5 +150,5 @@ func movesTime(stored string, r *usage.Record) bool {
 // isAgentAggregate mirrors restateActivitySQL's `tool = 'claude-code' AND dedupe_key LIKE
 // 'agent:%'`; the two must change together.
 func isAgentAggregate(tool, dedupeKey string) bool {
-	return tool == "claude-code" && strings.HasPrefix(dedupeKey, "agent:")
+	return tool == claudeCodeTool && strings.HasPrefix(dedupeKey, "agent:")
 }

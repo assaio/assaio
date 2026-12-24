@@ -9,6 +9,7 @@ import (
 
 	"github.com/assaio/assaio/internal/config"
 	"github.com/assaio/assaio/internal/drift"
+	"github.com/assaio/assaio/internal/paths"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -31,42 +32,50 @@ func doctorStore(cmd *cobra.Command, home, dbPath string, since time.Time, windo
 	if err != nil {
 		return nil, []string{doctorStoreFailure(cmd, "ERROR counting records: %v", err)}
 	}
-	cmd.Printf("store:        ok, %d record(s) at %s\n", n, dbPath)
+	outf(cmd, "store:        ok, %d record(s) at %s\n", n, dbPath)
 	if size, sizeErr := st.Size(cmd.Context()); sizeErr == nil {
-		cmd.Printf("size:         %s\n", storeSizeLine(size))
+		outf(cmd, "size:         %s\n", storeSizeLine(size))
 	}
 	if line := growthLine(cmd.Context(), st, time.Now()); line != "" {
-		cmd.Printf("growth:       %s\n", line)
+		outf(cmd, "growth:       %s\n", line)
 	}
 	if h, stepErr := st.Steps(cmd.Context()); stepErr == nil && h.Steps > 0 {
-		cmd.Printf("timeline:     %s\n", stepHorizonLine(h))
-		cmd.Printf("              %s\n", traceHorizonNote(traceHorizonDays))
+		outf(cmd, "timeline:     %s\n", stepHorizonLine(h))
+		outf(cmd, "              %s\n", traceHorizonNote(traceHorizonDays))
 	}
 	if oldest, histErr := st.HistoryStart(cmd.Context(), "claude-code"); histErr == nil {
-		cmd.Printf("retention:    %s\n", retentionLine(home, oldest, time.Now()))
+		outf(cmd, "retention:    %s\n", retentionLine(home, oldest, time.Now()))
 	}
-	// The 0.12 upgrade moves the pre-response-grain Claude rows aside rather than deleting
-	// them, so the space they hold has to be visible and droppable.
 	if rows, archErr := st.LegacyArchiveRows(cmd.Context()); archErr == nil && rows > 0 {
-		cmd.Printf("archived:     %d pre-0.12 Claude Code row(s) kept aside by migration 0008; no report reads them.\n", rows)
-		cmd.Println("              Drop with: sqlite3 <db> 'DROP TABLE usage_record_pre_response_grain', then `assaio-agent compact`.")
+		outf(cmd, "archived:     %s\n", archiveLines(rows, dbPath))
 	}
 	contents, err := doctorStoreContents(cmd, st, n, since, window)
 	if err != nil {
 		return nil, []string{doctorStoreFailure(cmd, "ERROR reading stored usage: %v", err)}
 	}
-	cmd.Printf("inventory:    %s\n", contents.Inventory)
+	outf(cmd, "inventory:    %s\n", contents.Inventory)
 	if failure := unpricedSection(cmd, &contents, maxUnpricedShare); failure != "" {
 		failures = append(failures, failure)
 	}
-	cmd.Printf("freshness:    %s\n", doctorFreshnessLabel(cmd, st))
+	outf(cmd, "freshness:    %s\n", doctorFreshnessLabel(cmd, st))
 
 	warnings, err = driftWarnings(cmd.Context(), st)
 	if err != nil {
 		return nil, append(failures, doctorStoreFailure(cmd, "ERROR reading ingest history: %v", err))
 	}
-	cmd.Print(doctorDriftSection(warnings))
+	out(cmd, doctorDriftSection(warnings))
 	return warnings, failures
+}
+
+// archiveLines says what the archive holds and what removes it: space no report explains has to
+// be visible and removable. `clear` acts on the default store alone, so for any other store
+// naming it as the remedy would point a deletion at the wrong file.
+func archiveLines(rows int64, dbPath string) string {
+	held := strconv.FormatInt(rows, 10) + " pre-0.12 Claude Code row(s) set aside during the store upgrade. No report reads them.\n              "
+	if defaultPath, err := paths.DBPath(); err != nil || dbPath != defaultPath {
+		return held + "`assaio-agent clear --all` targets only the default store. It has no --db flag."
+	}
+	return held + "`assaio-agent clear --all --yes` deletes all usage records and archived rows. Archived rows cannot be rebuilt. Usage records can be re-imported from transcripts still on disk."
 }
 
 // doctorStoreFailure prints the store line and the drift line that go with a store nobody
@@ -74,8 +83,8 @@ func doctorStore(cmd *cobra.Command, home, dbPath string, since time.Time, windo
 // matters as much as the error: "no canary fired" would read as a clean bill of health.
 func doctorStoreFailure(cmd *cobra.Command, format string, args ...any) string {
 	detail := fmt.Sprintf(format, args...)
-	cmd.Printf("store:        %s\n", detail)
-	cmd.Println("drift:        not evaluated — the canaries need a readable store")
+	outf(cmd, "store:        %s\n", detail)
+	outln(cmd, "drift:        not evaluated — the canaries need a readable store")
 	return "store: " + detail
 }
 

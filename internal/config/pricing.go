@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // pricingModeAPI prices usage at the vendored public API rate table (the default).
 // pricingModeSubscription tells assaio the user pays a flat subscription instead, so the
@@ -47,17 +50,21 @@ func (p Pricing) Validate() error {
 	default:
 		return fmt.Errorf("invalid pricing.mode %q (want api|subscription)", p.Mode)
 	}
-	if p.EffectivePerToken < 0 {
-		return fmt.Errorf("pricing.effective_per_token must be >= 0, got %g", p.EffectivePerToken)
+	if !finiteNonNegative(p.EffectivePerToken) {
+		return fmt.Errorf("pricing.effective_per_token must be a finite number >= 0, got %g", p.EffectivePerToken)
 	}
-	if p.MonthlySubscriptionCost < 0 {
-		return fmt.Errorf("pricing.monthly_subscription_cost must be >= 0, got %g", p.MonthlySubscriptionCost)
+	if !finiteNonNegative(p.MonthlySubscriptionCost) {
+		return fmt.Errorf("pricing.monthly_subscription_cost must be a finite number >= 0, got %g", p.MonthlySubscriptionCost)
 	}
 	if p.MaxUnpricedShare < 0 || p.MaxUnpricedShare > 1 {
 		return fmt.Errorf("pricing.max_unpriced_share must be between 0 and 1, got %g", p.MaxUnpricedShare)
 	}
 	return nil
 }
+
+// finiteNonNegative refuses what YAML spells .inf and .nan: a price that is not a number makes
+// every figure derived from it one too.
+func finiteNonNegative(v float64) bool { return v >= 0 && !math.IsInf(v, 0) }
 
 // UnpricedCeiling is the share `doctor --strict` fails above, the configured one or the
 // default. A configured 0 is the user turning the gate off, not an unset field: koanf gives

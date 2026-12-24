@@ -230,9 +230,9 @@ func TestRenderHTMLFooterDropsAbsoluteNeverPerPerson(t *testing.T) {
 // TestRenderHTMLEscapesUntrustedNames is the finding-4 regression: project, model,
 // member, and subpath names come straight from local session logs -- untrusted input --
 // and the offline HTML report must never let one of them break out of its text node.
-// html/template auto-escapes by default and the template never uses template.HTML, so
-// this is already safe; this test locks that in with real script/attribute-breakout
-// payloads rather than leaving it unverified.
+// html/template auto-escapes by default and prose, the only source of template.HTML,
+// escapes before it adds markup; this test locks that in with real
+// script/attribute-breakout payloads rather than leaving it unverified.
 func TestRenderHTMLEscapesUntrustedNames(t *testing.T) {
 	const (
 		xssProject = `<script>alert('assay-xss-project')</script>`

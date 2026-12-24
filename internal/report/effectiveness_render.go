@@ -47,6 +47,9 @@ func RenderEffectivenessTable(w io.Writer, rows []EffRow, by string) error {
 			return err
 		}
 	}
+	if _, err := fmt.Fprintln(w, effLayerNote); err != nil {
+		return err
+	}
 	if _, err := fmt.Fprintln(w, effCaveat(by)); err != nil {
 		return err
 	}

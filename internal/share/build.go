@@ -30,7 +30,7 @@ func Build(in analyze.Input, results []analyze.Result, window string, basis Basi
 		Models:    modelSlices(in.ByModel),
 		Tools:     toolSlices(in.Usage),
 		Archetype: classify(&f),
-		Rays:      fingerprint(in.Sessions, in.ByModel),
+		Rays:      fingerprint(&f.scope, in.ByModel),
 		Profile:   buildProfile(&f),
 		Ledger:    ledgerStats(&f),
 		Trend:     buildTrend(&in, v, basis),
@@ -77,10 +77,13 @@ func nonNil(a *Assay) {
 }
 
 // limitLine is the short form of Fine, for the artifact rather than the page. It names the
-// layer, marks an estimate as an estimate, and says sample data is sample data -- the three
-// things a reader of a shared image cannot check for themselves.
+// layer and the sessions the session figures cover, marks an estimate as an estimate, and says
+// sample data is sample data -- the things a reader of a shared image cannot check for themselves.
 func limitLine(f *facts, sample bool) string {
 	parts := []string{windowLayer + " layer"}
+	if s := scopeLimit(f); s != "" {
+		parts = append(parts, s)
+	}
 	if f.cost != nil {
 		if f.costIsComplete() {
 			parts = append(parts, "$ estimated at public API prices, not a bill")
@@ -97,9 +100,13 @@ func limitLine(f *facts, sample bool) string {
 }
 
 func scaleStats(f *facts, v verdicts) []Stat {
+	tokens := Stat{Label: "tokens", Value: "—", Note: "no source here counts them"}
+	if f.tokensOK {
+		tokens = Stat{Label: "tokens", Value: humanize.Count(f.tokens)}
+	}
 	out := []Stat{
-		{Label: "tokens", Value: humanize.Count(f.tokens)},
-		{Label: "sessions", Value: humanize.Int(f.sessions)},
+		tokens,
+		{Label: f.scope.Noun(), Value: scopedCount(f)},
 		{Label: "active days", Value: strconv.FormatInt(f.activeDays, 10)},
 		{Label: "models · tools", Value: fmt.Sprintf("%d · %d", f.models, f.tools)},
 	}
@@ -108,44 +115,6 @@ func scaleStats(f *facts, v verdicts) []Stat {
 		out = append(out, Stat{Label: "repositories", Value: s, Note: "never named"})
 	}
 	return out
-}
-
-func ledgerStats(f *facts) []Stat {
-	var out []Stat
-	if f.linesOK {
-		out = append(out, Stat{Label: "lines the AI wrote", Value: humanize.Int(f.lines)})
-	}
-	if f.perHundred != "" {
-		out = append(out, Stat{Label: "per 100 lines", Value: f.perHundred, Note: perHundredNote(f)})
-	}
-	switch {
-	case f.multiple != "" && f.planPaysOff:
-		out = append(out, Stat{Label: "plan value", Value: f.multiple, Note: "$" + humanize.USD(f.planCost) + "/mo plan against " + f.apiEquiv + " projected at API prices"})
-	case f.multiple != "":
-		// Below 1x the multiple alone reads as a win at a glance. subscription-fit never
-		// publishes it without the direction beside it, so neither does the card.
-		out = append(out, Stat{Label: "plan vs API", Value: f.multiple, Note: f.vsAPI + " -- API pay-as-you-go could be cheaper at this volume"})
-	case f.cost != nil:
-		out = append(out, Stat{Label: "at API prices", Value: humanize.USDCompact(*f.cost), Note: "an estimate, not a bill"})
-	}
-	// Three, deliberately: both renderers draw the whole slice, so the list is bounded here
-	// rather than sliced at the edge. Rework is not dropped -- it is the "first try — reworks"
-	// axis on the profile frame, where it sits beside the reserve it belongs to.
-	return out
-}
-
-// perHundredNote says what the ratio covers. It divides priced usage from the sources that
-// record lines, so it is never a floor the way the cost is; when it leaves usage out, the note
-// says how much.
-func perHundredNote(f *facts) string {
-	const estimate = "an estimate at public API prices, not a bill"
-	b := &f.lineRate
-	if !b.LeavesOut() {
-		return estimate
-	}
-	left := b.LineBlindTokens + b.UnpricedLineTokens
-	return estimate + "; based only on priced usage from sources that record lines; " +
-		humanize.Percent(float64(left)/float64(left+b.Tokens)) + " of tokens left out"
 }
 
 // withTokens drops models that carried none. It exists for "<synthetic>", Claude Code's
@@ -159,19 +128,6 @@ func withTokens(byModel []analyze.ModelStat) []analyze.ModelStat {
 		}
 	}
 	return out
-}
-
-// perHundred is the cost efficiency figure the effectiveness report already publishes per
-// project, over the same line-rate basis `status` divides -- the one figure a card is
-// incomplete without, because it is the answer to the criticism the whole category attracts.
-func perHundred(f *facts) string {
-	r := f.lineRate.Per100()
-	if r == nil || !f.linesOK {
-		return ""
-	}
-	// USDCell keeps the cents this figure lives in, where USDCompact would round $4.19 to "$4",
-	// and states a bound below its floor rather than rounding to zero.
-	return "$" + humanize.USDCell(*r)
 }
 
 func modelSlices(byModel []analyze.ModelStat) []Slice {

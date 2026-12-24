@@ -27,10 +27,8 @@ nothing** — and that promise constrains code too (see "Honesty rules" below).
 - One file, one responsibility. If a file passes ~200 lines or starts doing two things,
   split it.
 - One metric = one file in `internal/analyze/`. One data source = one package in
-  `internal/parser/`. Out-of-tree, those and rules are exec plugins declared in config
-  ([`docs/extending.md`](docs/extending.md)). The planned in-process `plugin/` tree
-  (`plugin/metric/`, `plugin/rule/`, `plugin/connector/` — see `ROADMAP.md`) keeps the
-  same one-unit-one-file law when it lands.
+  `internal/parser/`. Out-of-tree metrics, data sources and rules are exec plugins
+  declared in config ([`docs/extending.md`](docs/extending.md)).
 - Small functions, intention-revealing names, obvious control flow.
 
 **Commit messages stay short.** A concrete Conventional-Commits subject, and a body only when
@@ -194,10 +192,9 @@ larger one.
   company-specific metric can instead ship as an out-of-tree
   [metric plugin](docs/extending/metric-plugin.md), no fork needed.
 - **Rule** (alerting/policy units): out-of-tree only, as an exec
-  [rule plugin](docs/extending/rule-plugin.md) — it reads the
-  window's verdicts and its `error` alerts fail `assaio-agent check`. Thresholds are
-  organizational, so in-tree rules are not a surface we ship; the in-process
-  `plugin/rule/` tree stays roadmap (`ROADMAP.md`).
+  [rule plugin](docs/extending/rule-plugin.md). It reads the window's verdicts and its
+  `error` alerts fail `assaio-agent check`. Thresholds are organizational, so in-tree
+  rules are not a surface we ship. The exec protocol defines the extension boundary.
 
 If your change alters the data schema or a plugin protocol, read
 [docs/compatibility.md](docs/compatibility.md) — it says which contracts freeze at `v1.0` and

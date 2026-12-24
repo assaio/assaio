@@ -43,9 +43,20 @@ func ConfigPath() (string, error) {
 	return filepath.Join(home, ".config", "assaio", "config.yaml"), nil
 }
 
-// ClaudeRoot returns the root directory of Claude Code session logs under home.
+// ClaudeRoot returns the root directory of Claude Code session logs: the projects directory
+// under CLAUDE_CONFIG_DIR, which Claude Code itself reads, else under home's .claude. A
+// configured sources.claude still overrides both.
 func ClaudeRoot(home string) string {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return filepath.Join(dir, "projects")
+	}
 	return filepath.Join(home, ".claude", "projects")
+}
+
+// ClaudeSettings returns the user's own Claude Code settings file, which sits beside the
+// projects directory ClaudeRoot returns.
+func ClaudeSettings(home string) string {
+	return filepath.Join(filepath.Dir(ClaudeRoot(home)), "settings.json")
 }
 
 // CodexRoots returns the root directories of Codex session logs under home.

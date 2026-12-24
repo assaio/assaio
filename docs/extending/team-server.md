@@ -53,6 +53,17 @@ That input is never sent as a cleartext member name. Print the digest without a 
 assaio-agent sync --print-member-digest --member alice
 ```
 
+`assaio-agent sync` sends one window of records, the last 30 days by default. Use `--since` to
+reach further back, for example `--since 180d`. A push adds rows and updates existing ones. A pushed
+activity count replaces the stored count even when it is lower. A push never lowers a token count
+or removes a server row that the member deleted locally.
+
+After a member's `backfill` corrects stored rows, only corrections in that member's next sync window
+reach the server. Older rows keep their earlier figures until the member syncs a longer window.
+The server has no logs to re-read. Only that member's own push can change the row. After an upgrade
+that corrects stored figures, have each member run `backfill`, then sync once with `--since` set to
+cover the history the team reads.
+
 For an existing central database with synced member rows, upgrade in this order:
 
 1. Stop `serve` and back up the central database. The migration command cannot prove that the

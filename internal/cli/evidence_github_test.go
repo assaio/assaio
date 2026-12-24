@@ -171,8 +171,8 @@ func TestEvidenceWithGitHubLinksTheBranchCommitASquashHid(t *testing.T) {
 	if doc.Changes.RepositoryTotal == nil || *doc.Changes.RepositoryTotal != 9 || doc.Changes.HistoryRead != 1 ||
 		pr.HistoricalChecks == nil || pr.HistoricalChecks.ReadState != "read" || len(pr.HistoricalChecks.ByCommit) != 1 ||
 		len(pr.HistoricalChecks.ByCommit[0].CheckObservations) != 1 || pr.RequestedChangesRevisions.Value == nil ||
-		*pr.RequestedChangesRevisions.Value != 1 || len(doc.Changes.Rates) != 2 || doc.Changes.Rates[0].Value == nil ||
-		*doc.Changes.Rates[0].Value != 1 || doc.Changes.Rates[1].Value != nil {
+		*pr.RequestedChangesRevisions.Value != 1 || len(doc.Changes.Rates) != 2 || doc.Changes.Rates[0].Value != nil ||
+		doc.Changes.Rates[0].Numerator == nil || *doc.Changes.Rates[0].Numerator != 1 || doc.Changes.Rates[1].Value != nil {
 		t.Fatalf("historical populations and withheld rates were not wired: %+v", doc.Changes)
 	}
 	byID := map[string]attribution.Result{}
@@ -212,7 +212,7 @@ func TestEvidenceWithoutGitHubStaysSessionCommitV2(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `"algorithm": "session-commit/v2"`) || strings.Contains(out, `"changes"`) {
+	if !strings.Contains(out, `"algorithm": "`+attribution.Algorithm+`"`) || strings.Contains(out, `"changes"`) {
 		t.Fatalf("offline document changed shape:\n%s", out)
 	}
 }

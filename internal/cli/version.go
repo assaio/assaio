@@ -12,7 +12,7 @@ func newVersionCmd() *cobra.Command {
 		Short: "Print the version",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cmd.Println(version.Version)
+			outln(cmd, version.Version)
 			return nil
 		},
 	}

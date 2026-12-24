@@ -45,11 +45,14 @@ func TestReReadsReachTheResult(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = st.Close() }()
-			var first Result
-			if err := ingestParsed(ctx, st, newProjectCache(nil), &first, []usage.Record{rec}, 0, nil); err != nil {
+			first, err := startResult(ctx, st, &skipper{full: true}, claudeTool, nil, time.Time{})
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := ingestSteps(ctx, st, &first, []usage.Step{step}); err != nil {
+			if err := ingestParsed(ctx, newProjectCache(nil), &first, []usage.Record{rec}, 0, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := ingestSteps(ctx, &first, []usage.Step{step}); err != nil {
 				t.Fatal(err)
 			}
 			again, againStep := rec, step
@@ -59,11 +62,17 @@ func TestReReadsReachTheResult(t *testing.T) {
 			if tt.step != nil {
 				tt.step(&againStep)
 			}
-			var res Result
-			if err := ingestParsed(ctx, st, newProjectCache(nil), &res, []usage.Record{again}, 0, nil); err != nil {
+			res, err := startResult(ctx, st, &skipper{full: true}, claudeTool, nil, time.Time{})
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := ingestSteps(ctx, st, &res, []usage.Step{againStep}); err != nil {
+			if err := ingestParsed(ctx, newProjectCache(nil), &res, []usage.Record{again}, 0, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := ingestSteps(ctx, &res, []usage.Step{againStep}); err != nil {
+				t.Fatal(err)
+			}
+			if err := res.settle(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if !tt.check(res) {

@@ -77,8 +77,9 @@ func (cheaperRoute) Propose(e *Evidence) []Record {
 		},
 		Rollback:     "Route the work back to the premium model; nothing stored changes and no figure is lost.",
 		ReviewWindow: "14d",
-		FollowUp: "`assaio-agent reprice --since 14d` on the labelled slice, beside `assaio-agent effectiveness --by task --compare`: " +
-			"what the moved work actually cost, next to rework on the same sessions",
+		FollowUp: "After two weeks, run `assaio-agent effectiveness --since 14d --by task --compare` for Δ COST $ and " +
+			"Δ AI LINES by labelled task vs the previous 14 days. Run `assaio-agent analyze rework --task " +
+			"<class>` for rework in the same class.",
 		Status: StatusProposed,
 	}}
 }

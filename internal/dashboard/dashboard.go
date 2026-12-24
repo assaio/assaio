@@ -43,9 +43,11 @@ type Data struct {
 
 // Inventory is the masthead/panel-label header counts for the queried window.
 type Inventory struct {
-	Projects   int
-	Sessions   int
-	ActiveDays int
+	Projects int
+	// ProjectCount is Projects as the page prints it: "—" where usage names no project at all.
+	ProjectCount string
+	Sessions     int
+	ActiveDays   int
 }
 
 // Build shapes in into the Assay report's render-ready Data: it runs every registered
@@ -77,7 +79,7 @@ func Build(in analyze.Input, window string, anonymize bool, subpaths []store.Sub
 		// Ranked after anonymization, so a promoted finding's reasons quote the same
 		// pseudonymized verdict the ledger below shows.
 		WorthAttention: analyze.Rank(verdicts),
-		Inventory:      Inventory{Projects: inv.Projects, Sessions: len(in.Sessions), ActiveDays: inv.Days},
+		Inventory:      Inventory{Projects: inv.Projects, ProjectCount: inv.ProjectCount(), Sessions: len(in.Sessions), ActiveDays: inv.Days},
 		CostBasis:      costBasis(&inv, window),
 		Caveats:        caveats(anonymize, &inv.Unpriced),
 	}

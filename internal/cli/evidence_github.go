@@ -19,7 +19,7 @@ import (
 var ghRunner github.Runner = github.Exec
 
 // readPullRequests reads the repository's pull requests through the user's gh and the listed
-// commits this clone made, and returns the pull-request data session-commit/v3 links with plus the
+// commits this clone made, and returns the pull-request data attribution links with plus the
 // commits to match: head's, and the listed ones read here.
 func readPullRequests(cmd *cobra.Command, root, project string, since, now time.Time, head []event.Event) (*attribution.PullRequests, []event.Event, int, error) {
 	ctx := cmd.Context()

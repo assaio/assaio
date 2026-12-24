@@ -28,10 +28,16 @@ type SessionRow struct {
 	// session_id (see Sessions), so two different members' local installs coincidentally
 	// reusing the same session_id -- never expected in practice, since each is a locally
 	// generated UUID -- still get their own SessionRow rather than being blended into one.
-	Member  string
-	FirstTs time.Time
-	LastTs  time.Time
-	Turns   int64
+	Member string
+	// Entrypoint is how the session was started ("cli", "sdk-py", ...): the one name its rows
+	// carry, a row carrying none following the session. It is "" both when no row names one and
+	// when they name several, and MixedEntrypoints is what tells the two apart. Kept off the
+	// metric-plugin wire (internal/plugin.sessionWire).
+	Entrypoint       string
+	MixedEntrypoints bool
+	FirstTs          time.Time
+	LastTs           time.Time
+	Turns            int64
 	// OutputTokens is summed output tokens: work produced, not cumulative cache reads.
 	OutputTokens int64
 	// PeakContextTokens is the largest single-turn context window (cache_read + input)
@@ -110,6 +116,8 @@ const (
             SELECT r.session_id, r.member,
                    ` + sessionLabelExpr + ` AS label,
                    ` + sessionRepoExpr + ` AS repo_id,
+                   MAX(r.entrypoint) AS entrypoint,
+                   COUNT(DISTINCT NULLIF(r.entrypoint, '')) > 1 AS mixed_entrypoints,
                    MAX(r.tool) AS tool, MAX(r.model) AS model,
                    MIN(r.ts) AS first_ts, MAX(r.ts) AS last_ts,
                    SUM(CASE WHEN r.granularity = 'turn' THEN 1 ELSE 0 END) AS turns,
@@ -130,7 +138,8 @@ const (
         )
         SELECT g.session_id, COALESCE(shown_name.name, g.label), g.tool, g.model, g.member,
                g.first_ts, g.last_ts, g.turns, g.output_tokens, g.peak, g.edits, g.compactions,
-               g.active_min, g.task, g.outcome, g.difficulty, g.repo_id
+               g.active_min, g.task, g.outcome, g.difficulty, g.repo_id,
+               CASE WHEN g.mixed_entrypoints THEN '' ELSE g.entrypoint END, g.mixed_entrypoints
         FROM grouped g
         LEFT JOIN shown_name ON shown_name.label = g.label AND shown_name.repo_id = g.repo_id
         ORDER BY g.session_id, g.member`
@@ -172,7 +181,8 @@ func scanSessionRow(rows *sql.Rows) (SessionRow, error) {
 	if err := rows.Scan(&r.SessionID, &r.Project, &r.Tool, &r.Model, &r.Member,
 		&firstTs, &lastTs, &r.Turns, &r.OutputTokens, &r.PeakContextTokens,
 		&r.Edits, &r.Compactions, &r.ActiveMinutes,
-		&r.Task, &r.Outcome, &r.Difficulty, &r.RepoID); err != nil {
+		&r.Task, &r.Outcome, &r.Difficulty, &r.RepoID,
+		&r.Entrypoint, &r.MixedEntrypoints); err != nil {
 		return SessionRow{}, err
 	}
 	first, err := time.Parse(time.RFC3339, firstTs)

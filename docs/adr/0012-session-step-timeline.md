@@ -4,7 +4,11 @@ Date: 2026-08-12
 
 ## Status
 
-Accepted.
+Accepted. Amended (2026-12-24) by [ADR 0027](0027-analytical-snapshot.md) to let
+`assaio-agent export --steps` write stored steps to a local file or stdout on request only,
+with no steps in team-server sync and nothing sent. Each step carries the session, a per-session
+timeline number, position, time, kind, outcome and target integer, without the sub-agent id,
+model or token cost.
 
 ## Context
 

@@ -7,7 +7,11 @@ to seventeen; the honest stand-in answers from each scenario's expectations, and
 single commit time must fail. Amended (2026-09-30) by [ADR 0022](0022-pull-requests-through-gh.md): a fixture may hold the pull
 requests a forge reports and an expectation may name the one pull request every candidate belongs
 to; nine scenarios bring the corpus to twenty-six, and a reported ambiguity a scenario does not
-expect now fails it.
+expect now fails it. Amended (2026-12-24) by [ADR 0026](0026-configured-git-identity.md) to let a fixture state
+the clone's configured identity, with six scenarios bringing the corpus to thirty-two and
+`overlapping-users` remaining ambiguous under its now explicit premise of no configured identity.
+Engines that ignore identity, treat every other address as a teammate or let identity rank
+candidates must fail.
 
 ## Context
 `B85` will link a session to the change it produced. Every earlier decision in this project

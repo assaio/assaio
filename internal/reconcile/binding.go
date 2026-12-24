@@ -49,7 +49,10 @@ func bindColumns(headers []string, overrides map[string]string) (Binding, map[st
 	cols := map[string]int{}
 	var b Binding
 	for _, f := range []string{FieldDay, FieldCost, FieldModel, FieldTokens, FieldCurrency} {
-		name, i, ok := resolveField(f, index, headers, overrides)
+		name, i, ok, err := resolveField(f, index, headers, overrides)
+		if err != nil {
+			return Binding{}, nil, err
+		}
 		if !ok {
 			continue
 		}
@@ -79,21 +82,23 @@ func bindColumns(headers []string, overrides map[string]string) (Binding, map[st
 }
 
 // resolveField finds the column for one field: an explicit override first, then the first
-// alias present in the header row.
-func resolveField(field string, index map[string]int, headers []string, overrides map[string]string) (name string, col int, ok bool) {
+// alias present in the header row. An override naming a column the export does not have is an
+// error even for an optional field: ignoring it would report the field as absent from the export.
+func resolveField(field string, index map[string]int, headers []string, overrides map[string]string) (name string, col int, ok bool, err error) {
 	if want, has := overrides[field]; has {
 		i, found := index[normalize(want)]
 		if !found {
-			return "", 0, false
+			return "", 0, false, fmt.Errorf("--map %s=%s names a column this export does not have. Columns seen: %s",
+				field, want, strings.Join(headers, ", "))
 		}
-		return headers[i], i, true
+		return headers[i], i, true, nil
 	}
 	for _, a := range aliases[field] {
 		if i, found := index[a]; found {
-			return headers[i], i, true
+			return headers[i], i, true, nil
 		}
 	}
-	return "", 0, false
+	return "", 0, false, nil
 }
 
 // ParseMap turns "cost=amount,day=date" into overrides, rejecting a field this package has

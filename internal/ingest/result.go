@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"context"
 	"time"
 
 	"github.com/assaio/assaio/internal/store"
@@ -32,7 +33,7 @@ type Result struct {
 	// history and keeps the horizon's worth of it, and evidence dropped in silence is the thing
 	// skip-and-count exists to prevent. It is not Skipped -- nothing failed to be read.
 	HorizonSteps int64
-	// Lowered is how many stored rows this run restated *downward*. Assigned columns exist so a
+	// Lowered is how many stored rows this run left with a lower figure. Assigned columns exist so a
 	// corrected attribution rule can reach history, which means the store cannot tell a fix
 	// landing from a parser regression erasing evidence -- so the count is reported rather than
 	// left to be inferred from a figure that quietly shrank.
@@ -40,10 +41,46 @@ type Result struct {
 	// Identity is what this run's re-reads replaced in stored identity columns, or declined to
 	// report, for the same reason Lowered is counted.
 	Identity store.IdentityChanges
-	// StepsChanged is how many stored steps a re-read gave a different time, kind, position,
+	// StepsChanged is how many stored steps this run left with a different time, kind, position,
 	// target or model.
 	StepsChanged int
+	// Blocker is the input that kept this pass from correcting stored figures downward when it was
+	// meant to: one outside the roots searched that is still on disk, or one that would not open.
+	// Empty when the pass rebuilt, and when it was never meant to.
+	Blocker string
 	// horizon is the oldest step this run keeps; steps older are never inserted. Unexported:
 	// it is an input to the pass, not part of what the pass reports.
 	horizon time.Time
+	// run writes this pass's records and steps and knows which several of its files repeat.
+	// Unexported and an input like horizon; startResult sets both.
+	run *store.LocalRun
+}
+
+// startResult begins one source's pass over inputs. The kind of pass is settled here, before the
+// first is parsed, because it decides what every one of them may change.
+func startResult(ctx context.Context, st *store.Store, sk *skipper, tool string, inputs []input, horizon time.Time) (Result, error) {
+	res := Result{Tool: tool, Files: len(inputs), horizon: horizon}
+	rebuild, blocker, err := sk.startsRebuild(ctx, st, tool, inputs)
+	if err != nil {
+		return res, err
+	}
+	res.Blocker = blocker
+	if rebuild {
+		if err := sk.forget(ctx, st, inputs); err != nil {
+			return res, err
+		}
+	}
+	res.run = st.NewLocalRun(rebuild)
+	return res, nil
+}
+
+// settle reads what the finished pass changed on rows stored before it.
+func (r *Result) settle(ctx context.Context) error {
+	w, err := r.run.Restated(ctx)
+	if err != nil {
+		return err
+	}
+	r.Lowered, r.Identity = w.Lowered, w.Identity
+	r.StepsChanged, err = r.run.StepsChanged(ctx)
+	return err
 }

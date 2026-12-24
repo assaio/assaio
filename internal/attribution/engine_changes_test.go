@@ -7,10 +7,11 @@ import (
 	"github.com/assaio/assaio/internal/event"
 )
 
-// v3 is session-commit/v3 over whatever commits and pull requests a stand-in hands it, reduced to
-// the corpus vocabulary; adjust edits its results before they are.
+// v3 is the pull-request method set over whatever commits and pull requests a stand-in hands it,
+// reduced to the corpus vocabulary; adjust edits its results before they are. It reads no identity,
+// so a stand-in fails by its own misreading and is not rescued by a teammate's address.
 func v3(f *Fixture, commits []event.Event, prs *PullRequests, adjust func([]Result)) Links {
-	results := Match(fixtureSessions(f), commits, f.Confirmed, epoch.Add(7*day))
+	results := Match(fixtureSessions(f), commits, f.Confirmed, epoch.Add(7*day), Authorship{})
 	if prs != nil {
 		LinkChanges(results, commits, prs)
 	}
@@ -20,7 +21,7 @@ func v3(f *Fixture, commits []event.Event, prs *PullRequests, adjust func([]Resu
 	return linksFrom(results)
 }
 
-// headOnly is session-commit/v2: the commits on HEAD, no pull request read.
+// headOnly reads the commits on HEAD and no pull request.
 func headOnly(f *Fixture) Links {
 	commits := slices.DeleteFunc(slices.Clone(f.Commits), func(e event.Event) bool { return slices.Contains(f.Listed, e.ID) })
 	return v3(f, commits, nil, nil)

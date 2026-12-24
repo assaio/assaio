@@ -74,6 +74,9 @@ type Hook struct {
 	Line      string
 	Sub       string
 	Universal bool
+
+	// sessions says Line states a session figure.
+	sessions bool
 }
 
 // Archetype is the shape of how someone works, never a rank: Index of Of, with a flavor
@@ -95,13 +98,14 @@ type Ray struct {
 	Hue   int
 }
 
-// Fingerprint is the drawn sessions and, when the window holds more than the card can
+// Fingerprint is the drawn sessions, the population they are (Noun) and, when the window holds more than the card can
 // carry, how many were left out. A cap is stated rather than applied silently: a picture
 // that quietly dropped half its input would read as a complete one.
 type Fingerprint struct {
 	Rays    []Ray
 	Drawn   int
 	Total   int
+	Noun    string
 	Note    string
 	Omitted int
 }
@@ -125,4 +129,7 @@ type Profile struct {
 	Title   string
 	Line    string
 	Caveats []string
+
+	// sessions says Line states a session figure.
+	sessions bool
 }

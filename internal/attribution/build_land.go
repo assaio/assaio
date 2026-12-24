@@ -10,7 +10,8 @@ import (
 // commits it writes. A squash is authored under the pull-request author's noreply address, which
 // the collector must not mistake for the forge.
 const (
-	corpusIdentity  = "Corpus <corpus@assaio.test>"
+	corpusAddress   = "corpus@assaio.test"
+	corpusIdentity  = "Corpus <" + corpusAddress + ">"
 	forgeName       = "GitHub"
 	forgeEmail      = "noreply@github.com"
 	prAuthorName    = "Corpus"
@@ -24,7 +25,7 @@ func identity(spec *commitSpec) []string {
 	if spec.Author != "" {
 		authorName, authorEmail = splitIdentity(spec.Author)
 	}
-	if spec.Lands == "squash" && spec.Forge {
+	if spec.Lands == "squash" && spec.Forge && spec.Author == "" {
 		authorName, authorEmail = prAuthorName, prAuthorNoreply
 	}
 	committerName, committerEmail := splitIdentity(corpusIdentity)

@@ -12,6 +12,11 @@ import (
 // noDataRead is the shared Read for a validator whose window had no data to analyze.
 var noDataRead = Read{Key: "neutral", Label: "—"}
 
+// ReadWithheld reports whether the verdict made no read -- the window held too little, or the
+// setting it compares against is unset -- so a surface quoting one of its figures on its own
+// knows no read stands behind it, and a gauge has no position to draw.
+func (r *Result) ReadWithheld() bool { return r.Read == noDataRead || r.Read == planUnsetRead }
+
 // noData ends a verdict whose window held none of what it needs: the neutral read, the
 // neutral gauge, the takeaway saying so, and a basis of zero stated in the metric's own
 // unit. Stating the unit is the part that matters -- a basis left unsaid means something
@@ -154,9 +159,9 @@ func percentileAt(sorted []float64, p float64) float64 {
 // medianAt50 returns the median of sorted (ascending).
 func medianAt50(sorted []float64) float64 { return percentileAt(sorted, 0.5) }
 
-// neutralPurity is the gauge a validator draws when it has no verdict to draw one from. Half
-// is the only honest position: an empty bar reads as a bad result and a full one as a good
-// one, and a withheld verdict is neither.
+// neutralPurity is the purity of a result with no verdict to take one from. Half is the only
+// honest number: an empty bar reads as a bad result and a full one as a good one, and a
+// withheld verdict is neither. A renderer that can leave the gauge out does (ReadWithheld).
 const neutralPurity = 0.5
 
 // clamp01 constrains x to [0,1], the valid range for Result.Purity.

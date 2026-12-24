@@ -1,6 +1,7 @@
 package digest
 
 import (
+	"slices"
 	"sort"
 )
 
@@ -16,6 +17,9 @@ type Mover struct {
 	Was, Now int64
 	Appeared bool
 	Vanished bool
+	// WasUnmeasured and NowUnmeasured mark a side on which the dimension ran and nothing that ran
+	// in it counts the weight, so that side's 0 is an absence and the change has no size.
+	WasUnmeasured, NowUnmeasured bool
 }
 
 // Delta is the movement itself, positive or negative.
@@ -81,8 +85,8 @@ func Compare(now *Snapshot, previous *Snapshot, unevaluated []string) Digest {
 		return d
 	}
 	d.Caveats = comparabilityCaveats(now, previous)
-	d.Models = movers(previous.Models, now.Models)
-	d.Projects = movers(previous.Projects, now.Projects)
+	d.Models = withUnmeasured(movers(previous.Models, now.Models), previous.TokenBlind, now.TokenBlind)
+	d.Projects = withUnmeasured(movers(previous.Projects, now.Projects), previous.LineBlind, now.LineBlind)
 	d.Verdicts = verdictChanges(previous.Verdicts, now.Verdicts, now.Confidence, unevaluated)
 	return d
 }
@@ -113,6 +117,18 @@ func movers(was, now map[string]int64) []Mover {
 		return out[i].Name < out[j].Name
 	})
 	return out
+}
+
+// withUnmeasured marks the sides of rows whose weight no source that ran counts, was and now
+// naming them, and ranks those rows last: a movement of unknown size cannot lead a list ordered by size.
+func withUnmeasured(rows []Mover, was, now []string) []Mover {
+	for i := range rows {
+		rows[i].WasUnmeasured = slices.Contains(was, rows[i].Name)
+		rows[i].NowUnmeasured = slices.Contains(now, rows[i].Name)
+	}
+	unsized := func(m *Mover) bool { return m.WasUnmeasured || m.NowUnmeasured }
+	sort.SliceStable(rows, func(i, j int) bool { return !unsized(&rows[i]) && unsized(&rows[j]) })
+	return rows
 }
 
 // verdictChanges reports validators whose read moved, and those that stopped or started

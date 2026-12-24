@@ -39,15 +39,20 @@ func post(a *Assay, f *facts) string {
 	// Em dash rather than padded columns: the destination is a proportional font, where two
 	// spaces after FAME line up with nothing. Each line also stands on its own, because the
 	// composers that strip blank lines on paste turn a block layout into one wall of text.
-	fmt.Fprintf(&b, "FAME — %s\n", fameLine(f))
+	if fame := fameLine(f); fame != "" {
+		fmt.Fprintf(&b, "FAME — %s\n", fame)
+	}
 	fmt.Fprintf(&b, "SHAME — %s\n\n", shameLine(a, f))
 	// Its own paragraph, never a clause of FAME: a direction beside the achievement half reads
 	// as a result, and two directions in one clause read as a ratio nobody measured.
 	if a.Trend.readable() {
 		fmt.Fprintf(&b, "%s\n\n", trendPost(&a.Trend))
 	}
-	if a.Hook.Family != "scale" && a.Hook.Family != "money" && a.Hook.Line != "" {
+	if hookInPost(&a.Hook) {
 		fmt.Fprintf(&b, "%s\n\n", a.Hook.Line)
+	}
+	if limit := postScope(a, f); limit != "" {
+		fmt.Fprintf(&b, "%s\n\n", limit)
 	}
 	b.WriteString("Counted locally from my own session logs: nothing uploaded, no account, no repository names.\n\n")
 	b.WriteString("Two commands and you have yours:\n")
@@ -59,6 +64,20 @@ func post(a *Assay, f *facts) string {
 	return b.String()
 }
 
+// hookInPost keeps the card's opening line out of the post when FAME already states its subject.
+func hookInPost(h *Hook) bool { return h.Family != "scale" && h.Family != "money" && h.Line != "" }
+
+// postScope is the scope of the post's session figures, "" when it states none. The post is read
+// without the image, so the limit on the frames does not reach it. A line that states one exists
+// only over counted sessions, so the clause always has a population to name.
+func postScope(a *Assay, f *facts) string {
+	stated := hookInPost(&a.Hook) && a.Hook.sessions || a.Profile.sessions || a.Profile.Line == "" && f.conversational.ok
+	if !stated {
+		return ""
+	}
+	return "Session figures: " + scopeClause(f) + "."
+}
+
 func trendPost(t *Trend) string {
 	lines := []string{"Week over week, " + t.Clause + ":"}
 	for _, m := range []Move{t.Tokens, t.Lines} {
@@ -68,7 +87,10 @@ func trendPost(t *Trend) string {
 }
 
 func fameLine(f *facts) string {
-	parts := []string{humanize.Count(f.tokens) + " tokens"}
+	var parts []string
+	if f.tokensOK {
+		parts = append(parts, humanize.Count(f.tokens)+" tokens")
+	}
 	if f.linesOK {
 		parts = append(parts, humanize.Int(f.lines)+" lines")
 	}
@@ -85,9 +107,9 @@ func shameLine(a *Assay, f *facts) string {
 		return a.Profile.Line
 	}
 	if f.conversational.ok {
-		return f.conversational.text() + " of my sessions never touched a file"
+		return f.conversational.text() + " of my " + f.scope.Noun() + " recorded no file edit"
 	}
-	return "the window is too young to have a verdict yet"
+	return "no profile axis could be measured in this window"
 }
 
 // fine is the card's small print. Every line is a limit on what the numbers above may be
@@ -102,6 +124,7 @@ func fine(f *facts, v verdicts, sample bool) []string {
 	if sample {
 		out = append([]string{"Sample data from `assaio-agent demo` — not a real machine's usage."}, out...)
 	}
+	out = append(out, scopeFine(f)...)
 	if s := v.value("coverage", "activity coverage"); s != "" {
 		out = append(out, fmt.Sprintf("Activity coverage %s, priced coverage %s, over %d active days.", s, v.value("coverage", "priced coverage"), f.activeDays))
 	}

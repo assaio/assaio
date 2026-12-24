@@ -19,8 +19,12 @@ one.
 
 ### Local session logs — read
 
-**Trusted:** their location, and nothing else. `internal/paths` resolves the built-in roots;
-`sources.<tool>` in config replaces them entirely (`paths.Resolve`).
+**Trusted:** their location, and nothing else. `internal/paths` resolves the built-in roots.
+`CLAUDE_CONFIG_DIR` moves the Claude Code root and `COPILOT_HOME` moves the GitHub Copilot CLI
+root. `sources.<tool>` in config replaces the built-in roots entirely, including any set by
+these variables (`paths.Resolve`). `doctor` and `init` also check for Claude Code config
+directories under your home directory (`.claude`, `.claude-*`) that no root covers. They only
+stat those directories and open nothing inside them (`paths.UnreadClaudeRoots`).
 
 **Never trusted:** their content. assaio opens each file read-only and never writes,
 renames, or deletes one.
@@ -29,7 +33,7 @@ renames, or deletes one.
 
 | Check | Enforced by |
 |---|---|
-| A single line is bounded at 16 MiB; a longer one aborts that file's scan | `parser.MaxLineBytes`, `parser.NewScanner` |
+| The scanner holds at most 16 MiB of a line in memory. It cuts a longer line at that limit. The line fails to decode and is skipped and counted. The scan continues through the rest of the file | `parser.MaxLineBytes`, `parser.NewScanner` |
 | A line that will not decode is skipped and counted, never fatal | each parser's scan loop; `ingest.ingestParsed` |
 | Negative and overflow-magnitude counts are clamped | `parser.NonNeg`, `parser.SumNonNeg` |
 | A portion larger than its whole is clamped to the whole | `parser.Subset` |
@@ -74,10 +78,29 @@ rule ([`RELEASING.md`](../RELEASING.md)). `store.Open` applies them on open.
   it prints that path plus the record count *before* deleting. There is no ambiguity about
   which file a destructive command is aimed at, and there is no way to aim it at a copy —
   which is why the deletion test in part 3 redirects `XDG_DATA_HOME` instead.
-- `clear` refuses to run without both an explicit scope (`--all`, `--older-than`, `--tool`,
-  `--labels`) and `--yes`.
+- `clear` requires an explicit scope (`--all`, `--older-than`, `--tool`, `--labels`).
+  Without `--yes` it names the store, says what the scope would delete, deletes nothing
+  and exits non-zero.
 - Session labels survive every scope but `--labels`, and the command says how many it kept.
-  They are the one thing in the store no re-import can rebuild.
+  No re-import can rebuild them. `--labels` alone or with `--all` deletes every label.
+  With `--older-than` or `--tool` it deletes only the labels of sessions removed entirely.
+- `clear --all` also empties `ingest_source`, which holds run times and counts per source.
+  It then rewrites the store file so no deleted bytes remain in it. Any other scope leaves
+  the deleted rows' bytes in the file until `compact` rewrites it. A narrower `clear` that
+  deletes anything says so and names `compact`.
+- If another process is reading the store during the rewrite, for example a running `export`,
+  the rewrite cannot finish. `clear --all` exits non-zero and says the records are deleted
+  but their bytes remain in the file until `assaio-agent compact` succeeds. `compact` fails
+  for the same reason until the reader finishes.
+- Every `clear` that deletes usage records also empties `digest_snapshot`, so the next
+  `digest` reports a first run.
+- `usage_record_pre_response_grain` holds Claude Code rows from before v0.12 that an upgrade
+  archived, including project, branch and session id. No report reads it. `clear --all`
+  empties it in the same transaction as the usage records. Narrower scopes keep it and say so.
+- `covered_subagent` holds each sub-agent's id and the time of its newest turn. This keeps a
+  sub-agent already stored turn by turn from being counted again from its parent transcript.
+  The table is never synced, exported or rendered. `clear` removes its rows under the same
+  scope as the turns.
 - `ingest_file` is the only table holding a full local path. It is never synced, exported,
   or rendered.
 - The `repository` table holds each repository root once as a name and a keyed hash of its
@@ -95,22 +118,49 @@ size, growth rate and reclaimable space every run.
 its history. `internal/vcs` invokes the installed `git` binary with assaio-controlled
 arguments and bounds one output line to 1 MiB.
 
-**What crosses the boundary:** commit hash and time, parent and line counts, changed-file
-categories, and a revert indication. Git paths are held only while assigning a category and a
-commit subject only while checking git's generated revert prefix. No path, branch, subject,
-diff or file body enters `event.Event`. Invalid headers and events are skipped and counted.
+**What crosses the boundary:** Both `evidence` and `survival` read the commit hash, commit time,
+author time, parent hashes and line counts from the commit log. They keep only the number of
+parents. They hold log paths to count files and assign categories, and the subject to check for
+git's generated revert prefix. To tell whether GitHub.com's own identity committed the change,
+git matches the committer itself and returns only hashes. No path, branch, subject, diff, file
+body, author or committer name or e-mail enters `event.Event`. Invalid headers and events are
+skipped and counted.
+
+`survival` also holds the list of paths changed in the window. `vcs.Blame` runs `git blame` on
+each at `HEAD`. For each run of lines git returns the commit hash, two line numbers and a line
+count. For each commit it also returns the author and committer names, e-mails, times and time
+zones, the subject, the previous commit's hash and the file name. It returns no line of the
+file. `survival` keeps only the number of lines per commit hash for the tally and discards the
+rest. It stores, prints or sends none of the blame output. It prints only the totals from it.
 
 **What `evidence` adds:** the default local store's session id, tool, project name, the
-repository its rows resolved to, and first/last timestamps. The command has no `--db`, rejects
-any member-bearing row, writes no observation or edge and exposes no person or ranking field. A repository can control commit
-hashes, timestamps and change counts and therefore distort its own candidate results; every
-answer is labelled as bounded proximity with confidence or abstention, never as causation.
+repository its rows resolved to, and first and last timestamps. The command has no `--db`,
+rejects any row with a member, writes no observation or edge and exposes no person or ranking
+field. A repository can control commit hashes, timestamps and change counts and so distort
+its own candidate results. Every answer is labelled as bounded proximity with confidence or
+abstention, never as causation.
 
-**Residual:** a repository is known only by its root's path on this machine, so two clones,
-or one checkout before and after a move, are two repositories, and history stored before
-v0.35.0 whose transcript is gone has no repository at all. Commit observations carry no
-author, so overlapping users cannot be separated. These limits are reported instead of
-repaired by inspecting content or identity.
+**Identity:** `evidence` reads this clone's `git config user.email` and holds the address in
+memory. It passes the address to a local git process as a fixed-string author filter over
+exactly the commits being matched. Git returns only hashes (`vcs.ConfiguredAuthor`). The
+address is never stored, printed, exported, included in an error or sent over the network.
+While git runs, anyone who can list this user's processes can see the address in its arguments.
+With an address configured, `evidence` lists a commit under another address as an alternative
+and excludes it from the candidates unless the forge landed it. If the forge landed it through
+a squash, web edit or revert button, for example, `evidence` marks its identity as unknown and
+keeps it as a candidate. Identity can only remove candidates. It never ranks the rest or raises
+confidence. `evidence` gives no commit total per address because in a repository shared by two
+people that would be a commit count per person. It counts forge-landed commits it could not
+place and sessions with only commits from other identities in reach.
+
+**Residual:** `evidence` recognises only GitHub's committer as a forge. A squash or merge
+landed by another forge under another address counts as another identity, not as unknown.
+A commit observation carries no author. Without a configured `user.email`, or with
+`--no-identity`, overlapping users cannot be separated. People sharing an address cannot be
+separated at all. Your own commit under another address counts as another identity.
+A repository is known only by its root's path on this machine, so two clones, or one checkout
+before and after a move, are two repositories. History stored before v0.35.0 whose transcript
+is gone has no repository. `evidence` reports these limits without inspecting content.
 
 ### Correlation — sessions joined to delivery data
 
@@ -305,10 +355,14 @@ learn no name, path, branch, prompt, or line of code.
 
 ### What never leaves the process at all
 
-Prompt text, model responses, and the content of any file, diff or code. These are not
-redacted — they are never decoded. A diff hunk contributes a `+1` or a `-1` and the text
-after the prefix is not read. A file path is read into memory to group edits within one
-transcript and to resolve a repository root, and discarded before parsing ends.
+assaio extracts no prompt text or model responses into any record. It decodes recorded diff
+hunks and the bodies of created or deleted files in memory only to count lines and rework,
+then discards them. A diff line contributes a `+1` or a `-1` by its prefix. The text after
+the prefix is unused. None of this content leaves the process.
+
+The parser holds file paths in memory to group edits within one transcript and discards them
+when parsing ends. Ingest discards the session's working directory once it resolves the
+repository root. Neither path is stored in a usage record or a step.
 
 ### What never leaves the machine
 
@@ -318,9 +372,12 @@ The store at `~/.local/share/assaio/assaio.db` (`XDG_DATA_HOME`-aware), includin
 pseudonymization key at `pseudonym.key` (mode `0600`), which is what makes a `project-xxxx`
 label unreproducible by anyone who does not hold it.
 
-Local commit observations and session→commit results also never leave the machine and are not
-stored; `evidence` prints them only to its local stdout ([ADR 0020](adr/0020-correlation-privacy.md)).
-The `repository` table's keyed path hashes and `repository_salt` also never leave the machine.
+Local commit observations and session→commit results never leave the machine and are never
+stored. `evidence` prints them only to local stdout ([ADR 0020](adr/0020-correlation-privacy.md)).
+The configured git address `evidence` compares against also stays on the machine and is never
+stored. The `repository` table's keyed path hashes and `repository_salt` never leave the
+machine. The `covered_subagent` and `usage_record_pre_response_grain` tables also stay on
+this machine. Neither is synced, exported or rendered.
 
 ### Where the network is, exactly
 
@@ -338,7 +395,7 @@ internal/server/server.go
 
 `sync_push.go` is `sync`, and the four `server/` files are `serve`. Everything else —
 `backfill`, `report`, `effectiveness`, `analyze`, `status`, `check`, `doctor`, `dashboard`,
-`share`, `reconcile`, `digest`, `mark`, `compact`, `clear` — has no way to reach a network.
+`share`, `export`, `reconcile`, `digest`, `mark`, `compact`, `clear` — has no way to reach a network.
 An exec plugin is a separate program covered under [Exec
 plugins](#exec-plugins--running-someone-elses-code) above; it can reach whatever its own
 code reaches. The model price table is embedded at build time (`//go:embed litellm.json
@@ -359,12 +416,13 @@ network: it sends the two fixed repository queries to GitHub as you
 
 | Path | Trigger | Destination | Carries | Redaction |
 |---|---|---|---|---|
-| `sync` | you run it | a server **you** operate | Sync v2's allowlisted records: tool, session id, timestamp, model, token counts, dedupe key, **project**, **subpath**, entrypoint, granularity, activity counts, **skill**, **agent**, plus a client-keyed member digest | `GitBranch` and cleartext `Member` are absent; project, subpath and other allowed names travel as stored |
+| `sync` | you run it | a server **you** operate | Sync v2's allowlisted records include tool, session id, timestamp, model, token counts (including the portion of cache writes with a 1-hour lifetime), cache-miss reason (a vendor category), dedupe key, **project**, **subpath**, entrypoint, granularity, activity counts, **skill**, **agent**, plus a client-keyed member digest | `GitBranch`, cleartext `Member`, the repository key and the project-conflict flag are absent. Project, subpath and other allowed names travel as stored |
 | `serve` | you run it | whoever holds a token | the aggregated Assay dashboard | member and project pseudonymized (`anonymize = true`, not overridable over HTTP); `report --identify` against the store exposes its stored member value, a legacy name or v2 digest |
 | metric plugin | declared in config | a local subprocess you chose | stored aggregates: projects, models, member pseudonyms, token/line counts — only the sections, columns and rows the plugin declares, and only those your `needs:` veto allows | none beyond member pseudonyms — this is a local program you trusted by declaring it |
 | rule plugin | declared in config | a local subprocess you chose | verdicts only, `Bars` stripped | structural |
 | `share` | you run it | a file you then post | figures quoted from `analyze`, tools, models, counts | structural; no name can be rendered |
 | `dashboard` | you run it | a file you then share | verdicts, figures, a project drill-down | project names pseudonymized by default; `--no-anonymize` opts out |
+| `export` | you run it | standard output or a file on this machine. Nothing is sent | one store's usage and session records for the window, steps only with `--steps`, and a manifest. Records include session ids, timestamps, models, counts, cost estimates, the source's own start name on a usage line, a start class on a session line, and project, skill and sub-agent names | project, skill and sub-agent names are pseudonymized unless `privacy.anonymize` is false. Session ids, model names, timestamps and start names appear as stored, so even a pseudonymized file is not anonymous. Branches, paths, session labels, repository keys, git addresses and sub-agent ids are never included. `export` refuses a store with team member rows |
 | `evidence --github` | you run it | GitHub (or your Enterprise host), through your own `gh`, as you | two fixed repository queries: the repository's owner and name and a page cursor | nothing from the store is sent; bounded PR/review/check/suite/run observations are printed locally and never stored or synced; the caller can save explicit output |
 
 Two rows deserve emphasis because they are easy to read the other way round:
@@ -385,10 +443,16 @@ Two rows deserve emphasis because they are easy to read the other way round:
 
 ### Deletion and retention
 
-Everything is local and self-contained, so deletion is a local operation with no request to
-file and no third party to ask. `clear` scopes it, `compact` returns the space, deleting the
-database file removes everything at once. The step timeline is bounded by
-`trace.horizon_days` (30 by default) and pruned on ingest. Part 3 runs the procedure.
+Everything is local and self-contained. Deletion needs no request to file and no third party
+ to ask. `clear` sets the scope. `clear --all` also rewrites the file to remove the deleted
+bytes and return the space. After any other scope that deletes something, `clear` tells you
+to run `compact` to do both. Deleting the database file removes everything at once.
+
+If another process is reading the store during the rewrite, for example a running `export`,
+the rewrite cannot finish. `clear --all` exits non-zero and says the records are deleted but
+their bytes remain in the file until `assaio-agent compact` succeeds. `compact` fails for the
+same reason until the reader finishes. Ingest prunes the step timeline to `trace.horizon_days`
+(30 by default). Part 3 runs the procedure.
 
 One retention fact points the other way and `doctor` states it: Claude Code deletes its own
 transcripts after 30 days by default, so a store older than that holds history the source no
@@ -396,8 +460,8 @@ longer has. A `clear` on those days is irreversible by any means, including a re
 
 ## 3. The deletion test
 
-The mechanics exist in `clear` and `compact`. This is the written procedure, and the
-transcript below is a real run of it on 2026-09-02, not an illustration.
+The deletion procedure uses `clear` and `compact`. The steps are written out below,
+along with the transcript of a real run on 2026-12-24.
 
 **Run it on a throwaway store.** `clear` has no `--db` flag and always opens
 `paths.DBPath()`, so the only way to point it somewhere safe is to redirect the data
@@ -410,18 +474,24 @@ FIXTURES="$(mktemp -d)"
 DB="$XDG_DATA_HOME/assaio/assaio.db"
 ```
 
-Seed it from the repository's own parser fixture rather than from real data — 300 copies of
-`internal/parser/claude/testdata/session.jsonl`, each with distinct session, line and agent
-ids so the copies are separate sessions rather than duplicates the store would dedupe away:
+Use the repository's own parser fixture to seed the store without real data. Make 300 copies
+of `internal/parser/claude/testdata/session.jsonl` with distinct session, line and agent ids
+so the store keeps each copy as a separate session without deduplicating them. Create an empty
+throwaway git repository named `deletion-test-repo` and set it as the working directory in
+every copy. The name appears nowhere else, so a byte search for it in the store file shows
+whether anything of the repository remains. Set up the fixtures and config as follows:
 
 ```sh
 mkdir -p "$FIXTURES/claude" "$FIXTURES/none"
+CHECKOUT="$(mktemp -d)/deletion-test-repo"
+git init -q "$CHECKOUT"
 i=1
 while [ "$i" -le 300 ]; do
   mkdir -p "$FIXTURES/claude/project-$i"
   sed -e "s/\"uuid\":\"/\"uuid\":\"$i-/g" \
       -e "s/\"sessionId\":\"/\"sessionId\":\"$i-/g" \
       -e "s/\"agentId\":\"/\"agentId\":\"$i-/g" \
+      -e "s|\"cwd\":\"[^\"]*\"|\"cwd\":\"$CHECKOUT\"|g" \
       internal/parser/claude/testdata/session.jsonl \
       > "$FIXTURES/claude/project-$i/session.jsonl"
   i=$((i + 1))
@@ -459,7 +529,7 @@ agy           files=0  records=0  inserted=0
 
 $ assaio-agent doctor --db "$DB" 2>&1 | grep -E "^(store|size|timeline):"
 store:        ok, 1500 record(s) at /var/folders/.../assaio/assaio.db
-size:         768.0 KB
+size:         872.0 KB
 timeline:     1.5K step(s) · 2026-07-01 → 2026-07-01
 
 $ assaio-agent report --db "$DB" --since 3650d
@@ -479,11 +549,14 @@ as about what goes:
 
 ```
 $ assaio-agent mark --last --db "$DB" --task refactor --outcome done --difficulty medium
-marked 1-s1 · app · 2026-07-01 12:03
+marked 1-s1 · deletion-test-repo · 2026-07-01 12:03
   task=refactor outcome=done difficulty=medium
 
-$ ls -l "$DB"
--rw-r--r--@ 1 soon  staff  786432  2 wrz 12:31 /var/folders/.../assaio/assaio.db
+$ wc -c < "$DB"
+  892928
+
+$ grep -a -o deletion-test-repo "$DB" | wc -l
+    3155
 ```
 
 ### Delete
@@ -491,21 +564,26 @@ $ ls -l "$DB"
 ```
 $ assaio-agent clear --all --yes
 clearing /var/folders/.../assaio/assaio.db (1,500 records)
+oldest record in scope: 2026-07-01 -- history older than the transcripts still on disk is gone for good once deleted
 kept 1 session label(s) -- no re-import can rebuild them; use --labels to delete them too
 deleted 1500 record(s)
-the next 'assaio-agent backfill' re-reads those inputs from scratch
-680.0 KB still held by the store — run 'assaio-agent compact' to reclaim it
+the next 'assaio-agent backfill' re-reads the transcripts still on disk; records whose transcripts are gone do not come back
 ```
 
-The path and the count are printed before anything is deleted, which is the whole reason
-this command has no `--db`.
+`clear` prints the store path and record count before deleting anything. That is why it has
+no `--db` flag. The transcript above shows only the run with `--yes`. Without `--yes`, `clear`
+prints only the first three output lines, with "would clear" in place of "clearing". They give
+the store path and record count, the oldest record in scope and the number of labels kept.
+It then prints the error "refusing to delete without --yes" and exits with status 1 without
+deleting anything. The run without `--yes` came first on the same store. The file's checksum
+was the same before and after that run.
 
 ### Verify absent
 
 ```
 $ assaio-agent doctor --db "$DB" 2>&1 | grep -E "^(store|size|timeline):"
 store:        ok, 0 record(s) at /var/folders/.../assaio/assaio.db
-size:         768.0 KB · 680.0 KB reclaimable — run 'assaio-agent compact'
+size:         116.0 KB
 
 $ assaio-agent report --db "$DB" --since 3650d
 No usage found. This store has no usage records.
@@ -513,30 +591,68 @@ No usage found. This store has no usage records.
 $ assaio-agent mark --list --db "$DB" --since 3650d
 No sessions in this window. This store has no usage records.
 
-$ ls -l "$DB"
--rw-r--r--@ 1 soon  staff  786432  2 wrz 12:31 /var/folders/.../assaio/assaio.db
+$ wc -c < "$DB"
+  118784
+
+$ grep -a -o deletion-test-repo "$DB" | wc -l
+       0
 ```
 
-Three things to read here. Records are gone. The **`timeline:` line is absent** — `doctor`
-prints it only when the store holds steps, so all 1,507 went with the records, which is what
-`clear` erasing the timeline under the same scope means in practice. And **the file is still
-786,432 bytes**, byte for byte what it was before the deletion: SQLite frees pages *inside*
-the file and never shrinks it on `DELETE`. Anyone who ran `clear` to reclaim disk has not
-reclaimed any yet, which is why `clear` says so on its last line.
+The store holds 0 records. The **`timeline:` line is absent**. `doctor` prints it only when
+the store holds steps, so all 1,507 steps went with the records. The file shrank from
+892,928 to 118,784 bytes without `compact` because `clear --all` rewrites it after deletion.
+A byte search of the file found 0 matches for `deletion-test-repo`, down from 3,155 before
+deletion. SQLite can leave deleted bytes in the file after a `DELETE`, so an empty query
+result alone cannot show that the name is gone. The byte search does. The remaining 116.0 KB
+hold the schema, its indexes, nearly empty bookkeeping tables and the one kept label.
 
-### Compact, and verify the size
+### What a narrower scope leaves in the file and what `compact` removes
+
+Refill the store with `backfill`, then run `clear` with `--tool claude-code`. Search the
+file before and after `compact` for the model name `claude-opus-4-5`, which appears only
+in the deleted rows.
 
 ```
+$ assaio-agent backfill 2>&1 | head -1
+claude-code   files=300  records=1500  inserted=1500  steps=1507
+
+$ assaio-agent clear --tool claude-code --yes
+clearing /var/folders/.../assaio/assaio.db (1,500 records)
+oldest record in scope: 2026-07-01 -- history older than the transcripts still on disk is gone for good once deleted
+kept 1 session label(s) -- no re-import can rebuild them; use --labels to delete them too
+deleted 1500 record(s)
+the next 'assaio-agent backfill' re-reads the transcripts still on disk; records whose transcripts are gone do not come back
+the deleted data is still in the store file (752.0 KB in unused pages across the whole file) — 'assaio-agent compact' rewrites the file without it
+
+$ wc -c < "$DB"
+  888832
+
+$ grep -a -o claude-opus-4-5 "$DB" | wc -l
+    1628
+
 $ assaio-agent compact --db "$DB"
-store: 768.0 KB -> 88.0 KB (reclaimed 680.0 KB)
+store: 868.0 KB -> 116.0 KB (reclaimed 752.0 KB)
 
-$ ls -l "$DB"
--rw-r--r--@ 1 soon  staff  90112  2 wrz 12:31 /var/folders/.../assaio/assaio.db
+$ wc -c < "$DB"
+  118784
+
+$ grep -a -o claude-opus-4-5 "$DB" | wc -l
+       0
+
+$ grep -a -o deletion-test-repo "$DB" | wc -l
+       3
 ```
 
-786,432 → 90,112 bytes. The 88 KB that remain are the schema, its indexes, and the empty
-bookkeeping tables. `compact` needs roughly twice the store's size in temporary disk space,
-which is why it is a separate command rather than a step inside `clear`.
+After `clear --tool claude-code` the store holds 0 records, but the file is still 888,832
+bytes and contains the model name 1,628 times. The last line of `clear` says the deleted data
+is still in the store file, reports 752.0 KB in unused pages and names `compact`. After
+`compact` the file is 118,784 bytes and the search finds 0 matches. `deletion-test-repo`
+is still in the file because `--tool` keeps the `repository` table's rows. Only `--all`
+removes them.
+
+`compact` needs temporary disk space roughly twice the size of what the store still holds.
+That is why a narrower `clear` does not run it automatically. After `--all` the store is
+nearly empty, so the rewrite needs very little temporary space.
 
 ### The part `--all` deliberately does not delete
 
@@ -545,23 +661,39 @@ $ assaio-agent clear --labels --yes
 clearing /var/folders/.../assaio/assaio.db (0 records)
 --labels with no other scope: deleting all 1 session label(s); no re-import can rebuild them
 deleted 1 session label(s)
+the deleted data is still in the store file — 'assaio-agent compact' rewrites the file without it
+
+$ grep -a -o 1-s1 "$DB" | wc -l
+       2
 
 $ assaio-agent compact --db "$DB"
-store: 88.0 KB, nothing to reclaim
+store: 116.0 KB after rewrite, no space reclaimed
+
+$ grep -a -o 1-s1 "$DB" | wc -l
+       0
 ```
 
-The label outlived `clear --all`, exactly as the command said it would, and needed its own
-flag. Nothing rebuilds a label a person typed, so deleting it is a second decision rather
-than a side effect of the first.
+The label survived `clear --all`, as the command said it would. Deleting it takes a separate
+flag and a separate decision because nothing can rebuild a label you typed.
+
+After `clear --labels` a search still finds the label's session id, `1-s1`, in the file. `clear`
+says the deleted data is still in the store file and names `compact`. It gives no size because
+no whole page came free. `compact` reports that it rewrote the file and reclaimed no space.
+The file stayed the same size, but the search finds no `1-s1` after the rewrite.
 
 ### What this establishes
 
 - A scoped deletion removes usage records **and** the step timeline in the same scope.
-- No surface — `report`, `doctor`, `mark --list` — can still see the deleted data.
-- Deleting rows does not shrink the file; `compact` is what returns the space, and it
-  returned 86% of it here.
-- Session labels are excluded from every scope but `--labels`, and the exclusion is
-  announced rather than silent.
+- `report`, `doctor` and `mark --list` can no longer see the deleted data.
+- `clear --all` rewrites the file to remove the deleted bytes and return the space. Any
+  other scope leaves both in the file until `compact` runs.
+- After `clear --all` a byte search found no trace of the deleted repository's name in
+  the file, without a separate `compact`.
+- In a repeat run with another process holding the store open for reading, `clear --all`
+  exited with status 1 and said the bytes would remain until `compact` succeeded. The file
+  still held the repository name. `compact` failed for the same reason while the reader
+  was open. After the reader closed, `compact` succeeded and the name was gone.
+- Every scope except `--labels` keeps session labels, and `clear` says how many it kept.
 - Deleting the database file removes everything at once and needs no command at all.
 
 Re-run this whenever `clear`, `compact`, the schema, or the retention rules change. The

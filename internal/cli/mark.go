@@ -169,8 +169,8 @@ func markSession(cmd *cobra.Command, st *store.Store, ref store.SessionRef, set 
 	if err := st.Mark(cmd.Context(), ref, merged); err != nil {
 		return err
 	}
-	cmd.Printf("marked %s\n", describeSession(ref))
-	cmd.Printf("  %s\n", describeLabel(merged))
+	outf(cmd, "marked %s\n", describeSession(ref))
+	outf(cmd, "  %s\n", describeLabel(merged))
 	return nil
 }
 
@@ -180,9 +180,9 @@ func unmarkSession(cmd *cobra.Command, st *store.Store, ref store.SessionRef) er
 		return err
 	}
 	if !removed {
-		cmd.Printf("%s carried no labels\n", describeSession(ref))
+		notef(cmd, "%s carried no labels\n", describeSession(ref))
 		return nil
 	}
-	cmd.Printf("unmarked %s\n", describeSession(ref))
+	outf(cmd, "unmarked %s\n", describeSession(ref))
 	return nil
 }

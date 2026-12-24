@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -14,7 +15,8 @@ import (
 )
 
 // runCompare fetches two adjacent windows of length `since`, diffs them per `by` group, and
-// renders the period-over-period top movers. Shared by report and effectiveness's --compare.
+// renders the period-over-period top movers, withholding every change the history of the sources
+// behind it does not reach far enough back to support. Shared by report and effectiveness's --compare.
 // Grouping by "day" is meaningless across two windows (no day is in both), so it falls back
 // to "project" -- the natural mover dimension.
 func runCompare(cmd *cobra.Command, st *store.Store, since, by string) error {
@@ -44,15 +46,42 @@ func runCompare(cmd *cobra.Command, st *store.Store, since, by string) error {
 	if err != nil {
 		return err
 	}
-	movers := report.Movers(recentEff, priorEff)
+	oldest, err := st.HistoryStart(cmd.Context(), "")
+	if err != nil {
+		return err
+	}
+	starts, err := sourceStarts(cmd.Context(), st, rows)
+	if err != nil {
+		return err
+	}
+	span := report.PriorSpan{Starts: priorStart, HistoryStart: oldest}.PerSource(starts, rows, by)
+	movers := report.Movers(recentEff, priorEff, span)
 	if len(movers) == 0 {
-		cmd.Println(emptyStoreHint(cmd, "No usage to compare."))
+		noteln(cmd, emptyStoreHint(cmd, "No usage to compare."))
 		return nil
 	}
 	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "top movers: last %dd vs the %dd before it, by %s\n", days, days, by); err != nil {
 		return err
 	}
-	return report.RenderMovers(cmd.OutOrStdout(), movers, by)
+	return report.RenderMovers(cmd.OutOrStdout(), movers, by, span)
+}
+
+// sourceStarts is when each source in rows begins in the whole store, not only in rows: a source
+// keeps its logs for its own length of time, so the store's oldest record speaks for one of them.
+func sourceStarts(ctx context.Context, st *store.Store, rows []store.UsageRow) (map[string]time.Time, error) {
+	starts := map[string]time.Time{}
+	for i := range rows {
+		tool := rows[i].Tool
+		if _, seen := starts[tool]; seen {
+			continue
+		}
+		oldest, err := st.HistoryStart(ctx, tool)
+		if err != nil {
+			return nil, err
+		}
+		starts[tool] = oldest
+	}
+	return starts, nil
 }
 
 // compareWindow returns the store fetch floor and the recent/prior split cutoff for a

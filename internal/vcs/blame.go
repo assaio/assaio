@@ -2,35 +2,43 @@ package vcs
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"strings"
 )
 
-// Blame returns the hash of the commit that last touched each line of path at HEAD, one per
-// line of the file. Hashes only: git reads the file's content, and nothing but an identifier
-// crosses this boundary.
+// Blame returns how many lines of path at HEAD each commit last touched, keyed by commit hash.
+// The incremental format carries no line of the file: git reads the content, and what reaches
+// this process is line counts beside each commit's own metadata, of which only the hash is kept.
 //
-// A path git cannot blame -- deleted, renamed away, or binary -- is an error the caller
+// A path git cannot blame -- deleted or renamed away -- is an error the caller
 // decides about, because "its lines did not survive" and "the read failed" are different
 // facts and only the caller knows which one its report means.
-func Blame(ctx context.Context, root, path string) ([]string, error) {
-	out, err := gitOutput(ctx, root, "blame", "--line-porcelain", "HEAD", "--", path)
+func Blame(ctx context.Context, root, path string) (map[string]int64, error) {
+	out, err := gitOutput(ctx, root, blameArgs(path)...)
 	if err != nil {
 		return nil, err
 	}
-	var hashes []string
+	lines := map[string]int64{}
 	sc := newScanner(out)
 	for sc.Scan() {
-		// --line-porcelain prefixes each line's block with "<sha> <orig> <final> ...", then
-		// keyword metadata and the content line. Only a block header starts with a full hash,
-		// so matching the whole first token keeps keywords and content out.
-		line := sc.Text()
-		sp := strings.IndexByte(line, ' ')
-		if sp <= 0 || !isHash(line[:sp]) {
+		// An entry opens with "<sha> <source line> <result line> <line count>" and every other
+		// line with a keyword, so a full hash in the first of four fields marks an entry.
+		f := strings.Fields(sc.Text())
+		if len(f) != 4 || !isHash(f[0]) {
 			continue
 		}
-		hashes = append(hashes, line[:sp])
+		n, err := strconv.ParseInt(f[3], 10, 64)
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("git blame: an entry for %s carries no line count", f[0])
+		}
+		lines[f[0]] += n
 	}
-	return hashes, sc.Err()
+	return lines, sc.Err()
+}
+
+func blameArgs(path string) []string {
+	return []string{"blame", "--incremental", "HEAD", "--", path}
 }
 
 // isHash reports whether s is a full object name -- 40 hex digits for SHA-1, 64 for SHA-256.

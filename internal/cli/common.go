@@ -94,10 +94,10 @@ func compareFormatConflict(cmd *cobra.Command) error {
 // has no records" when --db points at a central store backfill cannot populate.
 func emptyStatusHint(cmd *cobra.Command) error {
 	if cmd.Flags().Changed("db") {
-		cmd.Println(emptyStoreHint(cmd, "No usage found."))
+		noteln(cmd, emptyStoreHint(cmd, "No usage found."))
 		return nil
 	}
-	return report.RenderEmptyStatusHint(cmd.OutOrStdout())
+	return report.RenderEmptyStatusHint(cmd.ErrOrStderr())
 }
 
 func openReportStore(cmd *cobra.Command) (*store.Store, error) {

@@ -1,6 +1,9 @@
 package reconcile
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestBindColumns(t *testing.T) {
 	tests := []struct {
@@ -56,6 +59,23 @@ func TestBindColumns(t *testing.T) {
 			}
 			if _, ok := cols[FieldDay]; !ok {
 				t.Fatal("day column index missing")
+			}
+		})
+	}
+}
+
+func TestAnOverrideNamingAMissingColumnIsAnError(t *testing.T) {
+	headers := []string{"date", "cost", "Curr"}
+	for _, field := range []string{FieldDay, FieldCost, FieldModel, FieldTokens, FieldCurrency} {
+		t.Run(field, func(t *testing.T) {
+			_, _, err := bindColumns(headers, map[string]string{field: "nope"})
+			if err == nil {
+				t.Fatal("a mapping that binds nothing must be an error, never ignored")
+			}
+			for _, want := range []string{"--map " + field + "=nope", "date, cost, Curr"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %q", err, want)
+				}
 			}
 		})
 	}

@@ -2,6 +2,7 @@ package reprice
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -44,8 +45,8 @@ func ParsePlan(s string) (Plan, error) {
 	if err != nil {
 		return Plan{}, fmt.Errorf("plan %q: %q is not a monthly price", s, s[i+1:])
 	}
-	if price <= 0 {
-		return Plan{}, fmt.Errorf("plan %q: a monthly price must be above zero, got %g", s, price)
+	if !(price > 0) || math.IsInf(price, 0) {
+		return Plan{}, fmt.Errorf("plan %q: a monthly price must be a finite amount above zero, got %g", s, price)
 	}
 	return Plan{Name: name, Monthly: price, Source: SourceFlag}, nil
 }

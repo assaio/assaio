@@ -75,34 +75,42 @@ func runInit(cmd *cobra.Command, nonInteractive bool) error {
 	}
 	scans := scanSources(home, &cfg.Sources)
 
-	cmd.Println("assaio reads local session logs. On this machine it found:")
-	cmd.Println()
+	// The listing is what the prompt asks about, so it goes to the prompt's stream.
+	noteln(cmd, "assaio reads local session logs. On this machine it found:")
+	noteln(cmd)
 	found := 0
 	for i := range scans {
 		if scans[i].found == 0 {
 			continue
 		}
 		found += scans[i].found
-		cmd.Printf("  %-12s %s\n", scans[i].tool, strings.Join(scans[i].roots, ", "))
-		cmd.Printf("  %-12s %s\n", "", scans[i].activity)
+		notef(cmd, "  %-12s %s\n", scans[i].tool, strings.Join(scans[i].roots, ", "))
+		notef(cmd, "  %-12s %s\n", "", scans[i].activity)
+	}
+	// A directory left unread matters most when nothing was found in the one that was read.
+	for i := range scans {
+		if scans[i].note != "" {
+			noteln(cmd)
+			note(cmd, scans[i].note)
+		}
 	}
 	plugins := listParserPlugins(cmd, cfg.Plugins)
 	found += plugins
 	if found == 0 {
-		cmd.Println(initSourceHint)
+		noteln(cmd, initSourceHint)
 		return nil
 	}
-	cmd.Println()
-	cmd.Println("Only accounting metadata and counts are stored. Prompts and model output are")
-	cmd.Println("not extracted; recorded diff and file content is read transiently for counts.")
-	cmd.Println("See PRIVACY.md.")
+	noteln(cmd)
+	noteln(cmd, "Only accounting metadata and counts are stored. Prompts and model output are")
+	noteln(cmd, "not extracted; recorded diff and file content is read transiently for counts.")
+	noteln(cmd, "See PRIVACY.md.")
 	if plugins > 0 {
-		cmd.Println(initPluginNotice)
+		noteln(cmd, initPluginNotice)
 	}
-	cmd.Println()
+	noteln(cmd)
 
 	if !nonInteractive && !confirmed(cmd) {
-		cmd.Println("Nothing was read.")
+		noteln(cmd, "Nothing was read.")
 		return nil
 	}
 	return importAndReport(cmd)
@@ -115,12 +123,12 @@ func listParserPlugins(cmd *cobra.Command, plugins []config.PluginConfig) int {
 	for _, pc := range plugins {
 		resolved, err := plugin.Resolve(pc)
 		if err != nil {
-			cmd.Printf("  %v\n", err)
+			notef(cmd, "  %v\n", err)
 			continue
 		}
 		runnable++
-		cmd.Printf("  %-12s %s\n", "plugin:"+pc.Name, resolved.Command)
-		cmd.Printf("  %-12s %s\n", "", "a parser plugin from your config; it runs as your own program")
+		notef(cmd, "  %-12s %s\n", "plugin:"+pc.Name, resolved.Command)
+		notef(cmd, "  %-12s %s\n", "", "a parser plugin from your config; it runs as your own program")
 	}
 	return runnable
 }
@@ -128,7 +136,7 @@ func listParserPlugins(cmd *cobra.Command, plugins []config.PluginConfig) int {
 // confirmed asks once before anything is read. A first run is the moment a user most wants
 // to know what a tool is about to touch, so the default is to stop.
 func confirmed(cmd *cobra.Command) bool {
-	cmd.Print("Read these and build a report? [y/N] ")
+	note(cmd, "Read these and build a report? [y/N] ")
 	line, err := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 	if err != nil && line == "" {
 		return false
@@ -140,19 +148,19 @@ func confirmed(cmd *cobra.Command) bool {
 // importAndReport runs the two commands a first run would otherwise have to discover, and
 // ends on the one thing a new user can act on: a file to open.
 func importAndReport(cmd *cobra.Command) error {
-	if err := runBackfill(cmd, ingest.Options{}); err != nil {
+	if err := runBackfill(cmd, ingest.Options{}, outf); err != nil {
 		return err
 	}
-	cmd.Println()
-	cmd.Println("imported.")
+	outln(cmd)
+	outln(cmd, "imported.")
 	since, output := "30d", dashboardDefaultOutput
 	if err := runDashboard(cmd, &since, &output); err != nil {
 		return err
 	}
-	cmd.Println()
-	cmd.Printf("Next: open %s\n", output)
-	cmd.Println("Then: 'assaio-agent status' for the terminal overview, 'assaio-agent analyze'")
-	cmd.Println("for the metric verdicts, and 'assaio-agent doctor' for what assaio can and")
-	cmd.Println("cannot see.")
+	noteln(cmd)
+	notef(cmd, "Next: open %s\n", output)
+	noteln(cmd, "Then: 'assaio-agent status' for the terminal overview, 'assaio-agent analyze'")
+	noteln(cmd, "for the metric verdicts, and 'assaio-agent doctor' for what assaio can and")
+	noteln(cmd, "cannot see.")
 	return nil
 }

@@ -175,7 +175,7 @@ ul.gaps{margin:.15rem 0 0; padding-left:1.1rem; color:var(--dim)}
     <a class="menu" href="#docs-nav">Menu</a>
   </nav>
 </header>
-<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a class="on" href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#what-one-result-means">What one result means</a></li><li><a href="#methods-and-confidence">Methods and confidence</a></li><li><a href="#with---github">With --github</a></li><li><a href="#privacy-and-limits">Privacy and limits</a></li></ul></nav><main class="doc"><h1 id="local-session-to-commit-and-delivery-evidence">Local session-to-commit and delivery evidence</h1>
+<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a class="on" href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/export">Exporting a snapshot of stored records</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#what-one-result-means">What one result means</a></li><li><a href="#methods-and-confidence">Methods and confidence</a></li><li><a href="#the-clones-configured-git-identity">The clone&#39;s configured git identity</a></li><li><a href="#with---github">With --github</a></li><li><a href="#privacy-and-limits">Privacy and limits</a></li></ul></nav><main class="doc"><h1 id="local-session-to-commit-and-delivery-evidence">Local session-to-commit and delivery evidence</h1>
 <p><code>assaio-agent evidence</code> is the first small Evidence Graph interface. It compares local-store
 sessions with commits reachable from <code>HEAD</code> in one local repository. With <code>--github</code>, it also
 considers listed pull request commits made in this clone:</p>
@@ -186,26 +186,39 @@ $ assaio-agent evidence --repo ../service --format json
 team member rows, and writes nothing. Repeating it offline reads the same inputs and yields the
 same attribution answer. It persists neither commit observations nor derived edges.</p>
 <h2 id="what-one-result-means">What one result means</h2>
-<p>Each project-scoped session has exactly one outcome:</p>
+<p>Each project-scoped session has one status. The text counts them under <code>sessions:</code>.</p>
 <ul>
-<li><code>matched</code> — available evidence supports one or more candidates without choosing one from a
-many-to-many relationship;</li>
-<li><code>ambiguous</code> — at least two candidates have equivalent available evidence, so all remain;</li>
-<li><code>unmatched</code> — no candidate is supported, the following window remains open, or the session lacks a
-usable time window.</li>
+<li><code>matched</code> — the evidence supports one or more candidates without choosing one from a
+many-to-many relationship.</li>
+<li><code>ambiguous</code> — at least two candidates have equivalent evidence, so all remain.</li>
+<li><code>unmatched</code> — no candidate is supported, the following window remains open, the session lacks a
+usable time window or the only commits in reach were written under another identity.</li>
 </ul>
-<p>The summary uses the same project-session population for both fractions: candidate coverage is
-<code>(matched + ambiguous) / population</code>, and resolved coverage is <code>matched / population</code>. It reports
-sessions from other stored projects, sessions with unavailable projects, and sessions under this
-repository's name whose repository never resolved (<code>identityUnresolvedSessions</code>) separately,
-excluding all three from that denominator.</p>
+<p>Both coverage figures use the project-session population. Candidate coverage is
+<code>(matched + ambiguous) / population</code> and resolved coverage is <code>matched / population</code>. With an
+empty population both show <code>—</code> in text and null in JSON (<code>candidateCoverage</code>, <code>resolvedCoverage</code>).
+The coverage line and <code>summary.layer</code> give the layer as <code>output</code>. A candidate says a commit exists
+near a session. It says nothing about whether the work held.</p>
+<p>The summary reports sessions from other stored projects, sessions with unavailable projects, and
+sessions under this repository's name whose repository never resolved (<code>identityUnresolvedSessions</code>)
+separately, excluding all three from that denominator.</p>
+<p><code>summary.startClasses</code> and the <code>session starts:</code> line split the population by how sessions started.
+<code>terminal</code> means a terminal and <code>scripted</code> a script or SDK caller. An <code>unrecognized</code> start may be
+an editor, a desktop app or a script. <code>mixed</code> means more than one start and <code>startless</code> means no
+start this build could read. The five counts sum to the population. Coverage includes all five,
+including scripted sessions. The class decides no match and appears on no individual result.</p>
 <p>On forge-merged history, coverage measures what commit timing can link, not what shipped: a session
 whose work reached <code>main</code> in a squash can stay ambiguous or unmatched.</p>
-<p>The document identifies algorithm <code>session-commit/v2</code>, or <code>session-commit/v3</code> when built with <code>--github</code>. Each result includes method, confidence,
-provenance, ambiguity, reason, candidates, and alternatives. Each candidate includes its commit hash
-and time, the time used to judge its relation (<code>evidenceAt</code>), plus the git observation's source,
-time source, provenance, privacy class, and content-free file-category counts. The hash is git's
-stable identifier and lets readers inspect the candidate in their local repository.</p>
+<p>The algorithm id names the rule set, <code>session-commit/v4</code> for commits alone and
+<code>session-commit/v5</code> with <code>--github</code>. <code>configuredIdentity.basis</code> says whether an identity was
+compared. Compare coverage only with a document that has the same id and comes from this same
+clone and identity setting.</p>
+<p>Each result includes method, confidence, provenance, ambiguity, reason, candidates and alternatives.
+Each candidate includes its commit hash and time, the time used to judge its relation (<code>evidenceAt</code>),
+and the git observation's source, time source, provenance, privacy class and content-free
+file-category counts. The hash is git's stable identifier for inspecting the commit locally.
+Candidates and alternatives carry <code>identity</code> (<code>configured</code>, <code>other</code> or <code>unknown</code>) only when an
+identity was applied.</p>
 <h2 id="methods-and-confidence">Methods and confidence</h2>
 <p>The engine uses only evidence in the current contracts:</p>
 <table>
@@ -222,71 +235,103 @@ stable identifier and lets readers inspect the candidate in their local reposito
 <td><code>manual-confirmation</code></td>
 <td>matched</td>
 <td>high</td>
-<td>A confirmed commit wins, even one the rules below exclude; other plausible candidates remain alternatives. The public command has no correction UI or ledger yet.</td>
+<td>A confirmed commit wins even when identity or another rule excludes it. Other plausible candidates remain alternatives. The public command has no correction UI or ledger yet.</td>
 </tr>
 <tr>
 <td><code>project-time-overlap</code></td>
 <td>matched</td>
 <td>medium</td>
-<td>Every same-repository commit with an author or committer time inside the session remains linked, except a forge merge commit; only author time counts for a commit the forge rebased. A commit the forge landed never counts as an overlap. Several commits are a valid many-to-many answer, not ambiguity by count alone.</td>
+<td>Of the same-repository commits left after the identity comparison, every commit with an author or committer time inside the session stays linked, except a forge merge commit or landing. Only author time counts for a commit the forge rebased. Several commits can form a valid many-to-many answer without ambiguity.</td>
 </tr>
 <tr>
 <td><code>project-time-following</code></td>
 <td>matched</td>
 <td>low</td>
-<td>When no commit overlaps the session, exactly one same-repository commit follows it, measured from the earliest of its times within 48 hours after the session.</td>
+<td>With no overlap, exactly one same-repository commit left after the identity comparison follows the session, measured from the earliest of its times within 48 hours after the session.</td>
 </tr>
 <tr>
 <td><code>project-time-forge-landing</code></td>
 <td>matched</td>
 <td>low</td>
-<td>Exactly one candidate is a commit the forge landed while the session ran or up to 48 hours after it. Its time is the merge, an upper bound on when the work happened.</td>
+<td>Exactly one candidate remains after the identity comparison and the forge landed it during the session or up to 48 hours later. Its merge time is an upper bound on when the work happened.</td>
 </tr>
 <tr>
 <td><code>project-time-following</code></td>
 <td>ambiguous</td>
 <td>insufficient</td>
-<td>When no commit overlaps the session, several following or landed commits fit the same bound; no available signal separates them.</td>
+<td>With no overlap, several following or landed commits left after the identity comparison fit the same bound. No available signal separates them.</td>
 </tr>
 <tr>
 <td><code>none</code></td>
 <td>unmatched</td>
 <td>insufficient</td>
-<td>No candidate or no usable evidence. The reason says which; <code>later-forge-landing</code> means a commit the forge landed after the 48-hour bound may hold the session's work.</td>
+<td>No candidate or no usable evidence. <code>later-forge-landing</code> means a commit the forge landed after the 48-hour bound may hold the session's work. <code>other-identity-commits-only</code> means the only commits in reach were written under another identity.</td>
 </tr>
 </tbody>
 </table>
-<p>Git records two times for a commit: when it was written and when it reached its branch. A forge
-rewrites them. A squash merge stamps both with the merge, a rebase merge keeps the written time,
-and a merge commit is stamped at the merge and carries no lines. session-commit/v2 judges a forge's
-rebase at the written time, treats a squash only as a low-confidence landing, never links a forge's
-merge commit, and judges every other commit at both times. An amend can thus link the commit to
-both the session that wrote it and the one that amended it. A merge made locally stays a candidate
-because it can carry a conflict resolution. Only GitHub.com's own committer identity,
-<code>noreply@github.com</code>, is recognised. Git applies that filter itself, so assaio reads no e-mail
-address. GitLab, Bitbucket, Gitea and GitHub Enterprise Server commit as the person who merged, so
-their merges are judged as local ones. A commit whose committer was set to that address by hand is
-misread as the forge's; a personal <code>…@users.noreply.github.com</code> address is not. Each document's
-<code>forge</code> block names its detection scope and counts landed and rebased commits, excluded merge
-commits, and sessions left unmatched before a landing after their following window (<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0021-commits-a-forge-writes.md">ADR 0021</a>).</p>
+<p>Git records when a commit was written and when it reached its branch. A squash merge stamps both
+times with the merge. A rebase merge keeps the written time. A forge merge commit is stamped at
+the merge and carries no lines. The time rules introduced in <code>session-commit/v2</code> still apply.
+They judge a forge's rebase at the written time, treat a squash only as a low-confidence landing,
+exclude a forge's merge commit and judge every other commit at both times. An amend can thus link
+a commit to both the session that wrote it and the one that amended it. A local merge stays a
+candidate because it can carry a conflict resolution. Only GitHub.com's own committer identity,
+<code>noreply@github.com</code>, is recognised. Git applies that filter itself, so forge detection reads no
+committer address. The separate identity comparison below reads the clone's <code>user.email</code>. GitLab,
+Bitbucket, Gitea and GitHub Enterprise Server commit as the person who merged, so their merges are
+judged as local ones. A committer address set to <code>noreply@github.com</code> by hand is misread as the
+forge's. A personal <code>…@users.noreply.github.com</code> address is not. Each document's <code>forge</code> block
+names its detection scope and counts landed and rebased commits, excluded merge commits, and
+sessions left unmatched before a landing after their following window
+(<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0021-commits-a-forge-writes.md">ADR 0021</a>).</p>
 <p>The 48-hour following boundary is inclusive; a commit one second later is excluded. The local git collector sees only commits reachable from <code>HEAD</code> and, with <code>--github</code>, listed commits made in this clone. Input order does not affect results: sessions and
 commits are sorted by stable identifiers and times before matching.</p>
+<h2 id="the-clones-configured-git-identity">The clone's configured git identity</h2>
+<p>When <code>git config user.email</code> gives an address, <code>evidence</code> asks git which commits being matched
+have that author address. It compares the author, leaving the committer out of the comparison.
+It reads neither <code>author.email</code> nor <code>GIT_AUTHOR_EMAIL</code>. Git ignores case and applies the
+repository's mailmap by default. assaio holds the address in memory and passes it to local git as
+an argument visible in the machine's process list while git runs. It never stores, prints, syncs
+or sends the address.</p>
+<ul>
+<li><code>configured</code> — the author address matches the clone's.</li>
+<li><code>other</code> — the address differs and no recognised forge landed the commit. The time rules keep it
+as an alternative and exclude it from the candidates.</li>
+<li><code>unknown</code> — the address differs on a squash, web edit or revert the forge landed. The forge
+chose the address, so the commit stays in contention.</li>
+</ul>
+<p>Identity removes candidates without ranking those left or raising confidence. Two people using one
+address stay ambiguous. Your own local commit under another address counts as <code>other</code> unless the
+mailmap maps it. A squash outside GitHub.com is judged as a local commit and can also be <code>other</code>.
+Setting commits aside can lower coverage when the matcher abstains.</p>
+<p>In <code>configuredIdentity</code>, <code>basis</code> is <code>git-config-user-email</code>, <code>not-configured</code> or <code>disabled</code>.
+<code>--no-identity</code> sets <code>disabled</code> and judges every commit alike. <code>applied</code> is null without a
+comparison. Otherwise <code>unknownForgeLandedCommits</code> counts uncertain landings, excluding forge merge
+commits. Commit totals by address would give a count per person in a two-person repository and
+are omitted.</p>
+<p>The other count, <code>sessionsWithOtherIdentityCommitsOnly</code>, includes only sessions with reason
+<code>other-identity-commits-only</code>. <code>no-candidate-window-still-open</code>, <code>later-forge-landing</code> and, with
+<code>--github</code>, <code>listed-commit-not-readable-here</code> take precedence.</p>
+<p>Compare coverage only for the same algorithm id, clone and identity setting. Changing <code>user.email</code>
+keeps the same basis label (<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0026-configured-git-identity.md">ADR 0026</a>).</p>
 <h2 id="with---github">With <code>--github</code></h2>
 <pre><code class="language-console">$ assaio-agent evidence --repo . --github
 </code></pre>
 <p>The flag reads the repository's pull requests through your own <code>gh</code> (what it asks is in
-<a href="https://github.com/assaio/assaio/blob/main/PRIVACY.md">PRIVACY.md</a>) and builds the document with <code>session-commit/v3</code>
+<a href="https://github.com/assaio/assaio/blob/main/PRIVACY.md">PRIVACY.md</a>) and builds the document with <code>session-commit/v5</code>
 (<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0022-pull-requests-through-gh.md">ADR 0022</a>). A commit a pull request lists becomes a
-candidate only when a <code>HEAD</code> reflog of this clone records creating it here: a commit, amend, rebase
-pick, cherry-pick, revert, applied patch or merge git made. Checking out a pull request for review
-or pulling it does not count. A fetched teammate branch may be local, but its commits are not
+candidate only when a <code>HEAD</code> reflog of this clone records a commit, amend, rebase pick,
+cherry-pick, revert, applied patch or merge git made here. This includes a commit replayed by
+<code>git pull --rebase</code>, one written when a rebase continues after a conflict, a merge a rebase
+recreates and a merge commit a pull makes. Checking out a pull request for review, fetching a
+commit in a pull or moving <code>HEAD</code> to it by fast-forward does not count. A fetched teammate branch may be local, but its commits are not
 candidates without such a reflog entry. A worktree that has since been removed takes its reflog
 with it: commits made only there count as not made here, and sessions that ran in it usually have
 no resolved repository either. Two of your own sessions running at once in sibling worktrees are
 as indistinguishable as two people's sessions.</p>
-<p>R1 adds candidates, so v3 coverage is comparable only with v3 coverage, never v2 coverage. On the
-maintainer's repository, resolved coverage over the same sessions was 27% offline and 91% with
-<code>--github</code>, because the sessions' own branch commits became candidates. Each candidate and
+<p>R1 adds candidates. Compare <code>session-commit/v5</code> coverage only with v5 from this same clone and identity setting, never v4.
+Before identity checks, the same sessions in the maintainer's repository had 27% resolved coverage offline (v2) and 91% with
+<code>--github</code> (v3) because their branch commits became candidates. Neither figure was remeasured. Each candidate and
 alternative names the pull requests that list it (<code>listed</code>) or whose merge wrote it (<code>merged-as</code>,
 including every commit a rebase merge replayed). A result names one pull request (<code>change</code>) only
 when the pull-request sets of all its candidates share exactly one. A commit listed by two stacked
@@ -362,6 +407,14 @@ incomplete reviews, count mismatches, missing or duplicate ids, dismissed/pendin
 missing actual submission times or hashes, and no submitted reviews are explicit gap reasons.
 Reviews submitted after merge still belong to the current snapshot, so this share is not a
 pre-merge review rate or a session outcome.</p>
+<p>The text line gives the PR <code>outcome</code> layer and the scope <code>named-merged-pull-requests-in-read</code>.
+Confidence in the count is <code>high</code> when known and <code>insufficient</code> when withheld, with no confidence
+claim about the share or a cause. assaio shows a percentage from 5 named merged pull requests up.
+It chose this floor because below it one pull request moves the share by at least 25 percentage
+points.</p>
+<p>Below 5, text shows counts such as <code>1 of 2</code> and JSON keeps <code>numerator</code> and <code>denominator</code>, sets
+<code>value</code> to null and gives <code>reason</code> as <code>too-few-observations-for-a-share</code>. Candidate and resolved
+coverage have no such floor and always show the fraction beside the percentage.</p>
 <h3 id="ci-and-merge-limits">CI and merge limits</h3>
 <p>Raw suite/run observations show what the bounded source returned, with coverage at each layer.
 A comparable PR pipeline CI ratio is always withheld: current listed-commit history does not
@@ -382,19 +435,23 @@ are read; ones opened against its parent are not. GitHub Enterprise Server is re
 <code>gh</code>'s host for the repository and is untested.</p>
 <h2 id="privacy-and-limits">Privacy and limits</h2>
 <p>The command reads each stored session's id, tool, project name, the repository its rows resolved
-to, and first and last timestamps.
-Git observations contain only commit hashes, timestamps, parent and line counts, revert indication,
-and counts across six file categories. The collector briefly reads paths and commit subjects to
-derive categories and revert indications. Prompts, model responses, code, diffs, commit messages,
-and branch names never appear in observations, edges, or output.</p>
-<p>A session is a candidate only when its rows resolved to the repository <code>--repo</code> names (<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0019-repository-identity.md">ADR
-0019</a>): another checkout with the same name is another project, and
-a session whose repository never resolved — stored before assaio recorded repositories, or read
-after its directory was gone — is counted in <code>identityUnresolvedSessions</code>, never matched. When no
-stored usage resolved to that repository, the document's <code>project</code> is empty (the text shows <code>—</code>)
-rather than another repository's name. Commit observations lack authors, so identity cannot
-distinguish overlapping users; the conformance corpus requires that case to stay ambiguous. Output
-has no member, person, score, or rank field and is not intended for performance evaluation.</p>
+to, and first and last timestamps. Unless given <code>--no-identity</code>, it also reads the clone's
+<code>user.email</code> from git config into memory for the identity comparison. The address never appears in
+observations, edges or output. Git observations contain only commit hashes, timestamps, parent and
+line counts, revert indication, and counts across six file categories. The collector briefly reads
+paths and commit subjects to derive categories and revert indications. Prompts, model responses,
+code, diffs, commit messages and branch names never appear in observations, edges or output.</p>
+<p>A session is a candidate only when its rows resolved to the repository <code>--repo</code> names
+(<a href="https://github.com/assaio/assaio/blob/main/docs/adr/0019-repository-identity.md">ADR 0019</a>). Another checkout with the same name is another
+project. A session stored before assaio recorded repositories or read after its directory was gone
+may have no resolved repository. Such sessions count in <code>identityUnresolvedSessions</code> and are never
+matched. When no stored usage resolved to that repository, the document's <code>project</code> is empty
+(the text shows <code>—</code>). It never takes another repository's name.</p>
+<p>Commit observations still carry no author. The comparison travels beside them as a set of hashes.
+With a configured identity, the time rules set aside commits under another address except for
+uncertain forge landings. Without an identity, or when two people share one address, overlapping
+users stay ambiguous. The conformance corpus requires both cases. Output has no address, member,
+person, score or rank field and is not intended for performance evaluation.</p>
 <p>A <code>matched</code> label is an attribution observation. It does not prove an AI session caused a commit or
 show AI impact. Pull request, review, latest-head-check and bounded historical suite/run
 observations are read only with <code>--github</code>. They stay local and ephemeral, outside sync, the

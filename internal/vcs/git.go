@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -79,12 +80,12 @@ func TouchedFiles(ctx context.Context, root string, since time.Time) ([]string, 
 		if len(fields) != 3 || fields[0] == "-" {
 			continue
 		}
-		path := numstatPath(fields[2])
-		if _, ok := seen[path]; path == "" || ok {
+		file := numstatPath(fields[2])
+		if _, ok := seen[file]; file == "" || ok {
 			continue
 		}
-		seen[path] = struct{}{}
-		files = append(files, path)
+		seen[file] = struct{}{}
+		files = append(files, file)
 	}
 	return files, sc.Err()
 }
@@ -101,9 +102,14 @@ func sinceArg(since time.Time) string { return since.UTC().Format(time.RFC3339) 
 // two rename forms git prints ("old => new" and "pre/{old => new}/post") and then git's own
 // quoting, so a caller targets the present name on disk rather than the arrow-mangled or
 // escaped string. The order matters: git quotes each side of the arrow separately, so the
-// arrow has to be resolved before the surviving side is decoded.
+// arrow has to be resolved before the surviving side is decoded. A move up a directory prints an
+// empty new side ("a/{b => }/f.go"), so the joined path is cleaned: one file has one name.
 func numstatPath(field string) string {
-	return unquotePath(renamedTo(field))
+	file := unquotePath(renamedTo(field))
+	if file == "" {
+		return "" // path.Clean would name the current directory
+	}
+	return path.Clean(file)
 }
 
 func renamedTo(field string) string {

@@ -34,7 +34,7 @@ any data has been imported. To see the metric against your own usage, run
 // discoverable without leaving the command.
 func runExplainList(cmd *cobra.Command) error {
 	for _, v := range analyze.Validators() {
-		cmd.Printf("%-19s %s\n", v.Name(), v.Describe())
+		outf(cmd, "%-19s %s\n", v.Name(), v.Describe())
 	}
 	return nil
 }
@@ -44,7 +44,7 @@ func runExplain(cmd *cobra.Command, name string) error {
 	if !ok {
 		return fmt.Errorf("unknown metric %q; known metrics: %s", name, strings.Join(validatorNames(), ", "))
 	}
-	cmd.Println(page)
+	outln(cmd, page)
 	return nil
 }
 
