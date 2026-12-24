@@ -1,10 +1,6 @@
 package share
 
-import (
-	"fmt"
-
-	"github.com/assaio/assaio/internal/humanize"
-)
+import "fmt"
 
 // axisSpec is one dimension of the practice profile. Both poles are legitimate positions
 // -- there is no better end -- which is why this renders no letter and no score. reserve
@@ -15,6 +11,8 @@ type axisSpec struct {
 	at          func(f *facts) num
 	value       func(f *facts) string
 	reserve     func(f *facts) (title, line string, ok bool)
+	// sessions marks an axis measured over sessions, as rule.sessions does.
+	sessions bool
 }
 
 var axes = []axisSpec{
@@ -33,20 +31,22 @@ var axes = []axisSpec{
 		},
 	},
 	{
-		left: "talks", right: "edits",
-		at:    func(f *facts) num { return invert(f.conversational) },
-		value: func(f *facts) string { return f.conversational.text() + " of sessions without an edit" },
+		left: "talks", right: "edits", sessions: true,
+		at: func(f *facts) num { return invert(f.conversational) },
+		value: func(f *facts) string {
+			return f.conversational.text() + " of " + f.scope.Noun() + " with no recorded edit"
+		},
 		reserve: func(f *facts) (string, string, bool) {
 			if !f.conversational.ok || f.conversational.v < 92 {
 				return "", "", false
 			}
-			return "sessions that produce", f.conversational.text() + " of sessions ended without touching a file", true
+			return "sessions that produce", f.conversational.text() + " of " + f.scope.Noun() + " recorded no file edit", true
 		},
 	},
 	{
 		left: "solo", right: "delegates",
 		at:    func(f *facts) num { return f.delegation },
-		value: func(f *facts) string { return f.delegation.text() + " of work in sub-agents" },
+		value: func(f *facts) string { return f.delegation.text() + " of tokens in sub-agents" },
 		reserve: func(f *facts) (string, string, bool) {
 			if !f.delegation.ok || f.delegation.v > 5 {
 				return "", "", false
@@ -55,14 +55,14 @@ var axes = []axisSpec{
 		},
 	},
 	{
-		left: "day", right: "night",
+		left: "in-hours", right: "off-hours", sessions: true,
 		at:    func(f *facts) num { return f.offHours },
-		value: func(f *facts) string { return f.offHours.text() + " outside working hours" },
+		value: func(f *facts) string { return f.offHours.text() + " of " + f.scope.Noun() + " off-hours" },
 		reserve: func(f *facts) (string, string, bool) {
 			if !f.offHours.ok || f.offHours.v < 65 {
 				return "", "", false
 			}
-			return "when the work happens", f.offHours.text() + " of it ran outside working hours", true
+			return "when the work happens", f.offHours.text() + " of " + f.scope.Noun() + " started " + offHoursBand(), true
 		},
 	},
 	{
@@ -84,7 +84,7 @@ var axes = []axisSpec{
 // claim no window supports.
 func buildProfile(f *facts) Profile {
 	p := Profile{}
-	widest, widestAt := -1, 0.0
+	widest, widestAt, widestSessions := -1, 0.0, false
 	for i := range axes {
 		got := axes[i].at(f)
 		if !got.ok {
@@ -93,17 +93,17 @@ func buildProfile(f *facts) Profile {
 		at := clamp(got.v / 100)
 		p.Axes = append(p.Axes, Axis{Left: axes[i].left, Right: axes[i].right, Value: axes[i].value(f), At: at})
 		if d := deviation(at); d > widestAt {
-			widest, widestAt = len(p.Axes)-1, d
+			widest, widestAt, widestSessions = len(p.Axes)-1, d, axes[i].sessions
 		}
 		if title, line, ok := axes[i].reserve(f); ok && p.Title == "" {
-			p.Title, p.Line = title, line
+			p.Title, p.Line, p.sessions = title, line, axes[i].sessions
 			p.Axes[len(p.Axes)-1].Reserve = true
 		}
 	}
 	if p.Title == "" && widest >= 0 {
 		ax := &p.Axes[widest]
 		ax.Reserve = true
-		p.Title = "widest lean"
+		p.Title, p.sessions = "widest lean", widestSessions
 		// The pole is chosen from which side of centre the marker actually sits on. Naming
 		// Right unconditionally published the opposite of the measurement: a window with 4%
 		// rework leans to "first try" and was captioned "reworks".
@@ -155,5 +155,3 @@ func deviation(at float64) float64 {
 	}
 	return 0.5 - at
 }
-
-func thousandsOf(n int64) string { return humanize.Int(n) }

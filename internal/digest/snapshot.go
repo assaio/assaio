@@ -6,13 +6,14 @@ package digest
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"time"
 
+	"github.com/assaio/assaio/internal/analyze"
 	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/report"
-
-	"github.com/assaio/assaio/internal/analyze"
+	"github.com/assaio/assaio/internal/store"
 )
 
 // SnapshotVersion guards the stored payload. A digest that cannot read the previous
@@ -23,7 +24,7 @@ import (
 // changing its mind, not the work changing. comparabilityCaveats compares ParsedBy -- the
 // ingesting build -- which does not move when the analyzing binary is upgraded, so this number is
 // the only thing that stops the first digest after such an upgrade reporting the change as findings.
-const SnapshotVersion = 5
+const SnapshotVersion = 6
 
 // Snapshot is what one digest recorded: the totals, the per-dimension weights it ranks
 // movers by, and each validator's verdict. Deliberately no prose and no sample rows -- a
@@ -34,7 +35,10 @@ type Snapshot struct {
 	Window   string    `json:"window"`
 	ParsedBy string    `json:"parsedBy"`
 	Tokens   int64     `json:"tokens"`
-	Cost     *float64  `json:"cost"`
+	// TokensCapable is LinesCapable for Tokens: false when no source in the window publishes a
+	// token counter.
+	TokensCapable bool     `json:"tokensCapable"`
+	Cost          *float64 `json:"cost"`
 	// Priced is false when the window holds any row on a model the price table does not
 	// carry. UnpricedShare is the different and stricter question -- how much of the
 	// window's tokens that leaves uncosted -- and it is the one a cost comparison turns on:
@@ -65,6 +69,11 @@ type Snapshot struct {
 	// the repositories behind it (store.SplitComposition). A name splits the first time a second
 	// repository with it is read, with no build change, and moves usage between names in Projects.
 	Splits map[string]string `json:"splits,omitempty"`
+	// LineBlind names the projects whose weight in Projects is an absence rather than a zero: no
+	// source that ran in them records a changed line.
+	LineBlind []string `json:"lineBlind,omitempty"`
+	// TokenBlind is LineBlind for Models: no source that ran them publishes a token counter.
+	TokenBlind []string `json:"tokenBlind,omitempty"`
 }
 
 // Options is what the caller knows that the window does not. UnpricedNote is the disclosure
@@ -87,20 +96,26 @@ func Take(in *analyze.Input, results []analyze.Result, opts *Options) Snapshot {
 		Version: SnapshotVersion, TakenAt: at, Window: window, ParsedBy: in.ParsedBy,
 		Tokens: in.Totals.Tokens, Cost: in.Totals.Cost, Priced: in.Totals.Priced,
 		UnpricedShare: opts.UnpricedShare, UnpricedNote: unpricedNote,
-		Lines:        in.Totals.Lines,
-		LinesCapable: report.AnySourceAnswers(in.Usage, parser.SignalLinesAdded),
-		Sessions:     len(in.Sessions),
-		Models:       make(map[string]int64, len(in.ByModel)),
-		Projects:     make(map[string]int64, len(in.ByProject)),
-		Verdicts:     make(map[string]string, len(results)),
-		Confidence:   make(map[string]string, len(results)),
-		Splits:       opts.Splits,
+		TokensCapable: report.AnySourceAnswers(in.Usage, parser.SignalTokensTotal),
+		Lines:         in.Totals.Lines,
+		LinesCapable:  report.AnySourceAnswers(in.Usage, parser.SignalLinesAdded),
+		Sessions:      len(in.Sessions),
+		Models:        make(map[string]int64, len(in.ByModel)),
+		Projects:      make(map[string]int64, len(in.ByProject)),
+		Verdicts:      make(map[string]string, len(results)),
+		Confidence:    make(map[string]string, len(results)),
+		Splits:        opts.Splits,
 	}
 	for i := range in.ByModel {
 		s.Models[in.ByModel[i].Model] = in.ByModel[i].Tokens
 	}
+	s.TokenBlind = tokenBlind(in.Usage, s.Models)
 	for i := range in.ByProject {
-		s.Projects[in.ByProject[i].Project] = in.ByProject[i].Lines
+		p := &in.ByProject[i]
+		s.Projects[p.Project] = p.Lines
+		if p.Lines == 0 && p.LineRate.LineRows == 0 {
+			s.LineBlind = append(s.LineBlind, p.Project)
+		}
 	}
 	type ranked struct {
 		name string
@@ -122,6 +137,25 @@ func Take(in *analyze.Input, results []analyze.Result, opts *Options) Snapshot {
 		s.Leads = append(s.Leads, l.name)
 	}
 	return s
+}
+
+// tokenBlind names the models that ran only on sources with no token counter. A total is its own
+// evidence that something counted it.
+func tokenBlind(usage []store.UsageRow, models map[string]int64) []string {
+	counted := make(map[string]bool, len(models))
+	for i := range usage {
+		if parser.Answers(usage[i].Tool, parser.SignalTokensTotal) {
+			counted[usage[i].Model] = true
+		}
+	}
+	var blind []string
+	for model, tokens := range models {
+		if tokens == 0 && !counted[model] {
+			blind = append(blind, model)
+		}
+	}
+	slices.Sort(blind)
+	return blind
 }
 
 // LeadsFirst orders changes the way the window's own ranking did, so the digest and

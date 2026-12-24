@@ -13,12 +13,12 @@ import (
 // conversational sessions are excluded, and only Turns <= 2 count as one-shot.
 func TestTurnEfficiencyOneShotRate(t *testing.T) {
 	sessions := []store.SessionRow{
-		{Tool: "claude-code", SessionID: "a", Edits: 2, Turns: 1, OutputTokens: 500},
-		{Tool: "claude-code", SessionID: "b", Edits: 1, Turns: 2, OutputTokens: 800},
-		{Tool: "claude-code", SessionID: "c", Edits: 5, Turns: 10, OutputTokens: 3000},
-		{Tool: "claude-code", SessionID: "d", Edits: 3, Turns: 8, OutputTokens: 1600},
-		{Tool: "claude-code", SessionID: "e", Edits: 4, Turns: 6, OutputTokens: 1200},
-		{Tool: "claude-code", SessionID: "f", Edits: 0, Turns: 3, OutputTokens: 100}, // conversational: ignored
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "a", Edits: 2, Turns: 1, OutputTokens: 500},
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "b", Edits: 1, Turns: 2, OutputTokens: 800},
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "c", Edits: 5, Turns: 10, OutputTokens: 3000},
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "d", Edits: 3, Turns: 8, OutputTokens: 1600},
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "e", Edits: 4, Turns: 6, OutputTokens: 1200},
+		{Tool: "claude-code", Entrypoint: "cli", SessionID: "f", Edits: 0, Turns: 3, OutputTokens: 100}, // conversational: ignored
 	}
 	in := BuildInput(nil, sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
 	got := mustGet(t, turnEffName).Analyze(in)
@@ -37,7 +37,7 @@ func TestTurnEfficiencyWithholdsOutputPerTurnWithoutATokenCounter(t *testing.T) 
 	sessions := make([]store.SessionRow, 0, 8)
 	for i := range 8 {
 		sessions = append(sessions, store.SessionRow{
-			SessionID: fmt.Sprintf("s%d", i), Tool: "agy", Turns: 3, Edits: 2,
+			SessionID: fmt.Sprintf("s%d", i), Tool: "agy", Entrypoint: "cli", Turns: 3, Edits: 2,
 		})
 	}
 	got := mustGet(t, turnEffName).Analyze(Input{Sessions: sessions, Now: validatorsTestNow})
@@ -51,7 +51,7 @@ func TestTurnEfficiencyWithholdsOutputPerTurnWithoutATokenCounter(t *testing.T) 
 	// The reach is stated on the figure, not left to the result's one coverage number: that
 	// envelope reports the edits-and-turns basis the other two figures rest on, and a bare
 	// dash under it reads as an empty window rather than as a capability this one lacks.
-	if byLabel["output/turn"].Note != "no source here records it" {
+	if byLabel["output/turn"].Note != "no source here records both turns and output tokens" {
 		t.Errorf("output/turn note = %q, want the figure to state its own basis", byLabel["output/turn"].Note)
 	}
 	if byLabel["median turns"].Value != "3" {

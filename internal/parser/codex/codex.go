@@ -64,8 +64,8 @@ type parseState struct {
 // of being dropped (see flushTrailingActivity). Each record is stamped with its own
 // line's timestamp (every rollout line carries one), falling back to the last known
 // timestamp -- session_meta's, until a later line supplies one -- when a line lacks it.
-// skipped counts lines that failed to unmarshal as JSON; a scanner-level error still
-// aborts the parse.
+// skipped counts lines that failed to unmarshal as JSON, one longer than
+// parser.MaxLineBytes included; a failure to read r still aborts the parse.
 func Parse(r io.Reader) ([]usage.Record, int, error) {
 	recs, _, skipped, err := ParseAll(r)
 	return recs, skipped, err
@@ -74,7 +74,8 @@ func Parse(r io.Reader) ([]usage.Record, int, error) {
 // ParseAll reads a rollout once and returns both readings of it: the usage records Parse
 // documents, and the step sequence behind them. One pass rather than two, for the reason
 // Claude's carries: two passes meant two orders of checks over the same line, and the readings
-// drifted apart in exactly the ways a shared state could not prevent. Parse is a wrapper so no
+// drifted apart in exactly the ways a shared state could not prevent. Parse is a wrapper for a
+// caller that needs only the records.
 //
 // The sequence records the model response each turn opens with, the calls it made, one step per
 // file a patch touched, and each context compaction. It states no outcome on a call Codex marks

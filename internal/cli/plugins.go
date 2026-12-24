@@ -29,7 +29,7 @@ func newPluginsListCmd() *cobra.Command {
 				return err
 			}
 			if len(cfg.Plugins) == 0 {
-				cmd.Println("no plugins configured")
+				noteln(cmd, "no plugins configured")
 				return nil
 			}
 			for _, pc := range cfg.Plugins {
@@ -43,10 +43,10 @@ func newPluginsListCmd() *cobra.Command {
 func printPluginListing(cmd *cobra.Command, pc config.PluginConfig) {
 	resolved, err := plugin.Resolve(pc)
 	if err != nil {
-		cmd.Printf("%-16s  ERROR %v\n", pc.Name, err)
+		outf(cmd, "%-16s  ERROR %v\n", pc.Name, err)
 		return
 	}
-	cmd.Printf("%-16s  %s  (timeout %s)\n", pc.Name, resolved.Command, resolved.Timeout)
+	outf(cmd, "%-16s  %s  (timeout %s)\n", pc.Name, resolved.Command, resolved.Timeout)
 }
 
 func newPluginsVerifyCmd() *cobra.Command {
@@ -78,7 +78,7 @@ func runPluginsVerify(cmd *cobra.Command, name string) error {
 	}
 	_, violations, stats, err := plugin.Verify(cmd.Context(), resolved)
 	if err != nil {
-		cmd.Printf("%s: FAILED %v\n", name, err)
+		outf(cmd, "%s: FAILED %v\n", name, err)
 		return err
 	}
 	printVerifyReport(cmd, name, violations, stats)
@@ -98,14 +98,14 @@ func findPluginConfig(plugins []config.PluginConfig, name string) (config.Plugin
 }
 
 func printVerifyReport(cmd *cobra.Command, name string, violations []plugin.Violation, stats plugin.Stats) {
-	cmd.Printf("%s: handshake OK\n", name)
-	cmd.Printf("records ok: %d\n", stats.Records)
-	cmd.Printf("skipped:    %d\n", stats.Skipped)
+	outf(cmd, "%s: handshake OK\n", name)
+	outf(cmd, "records ok: %d\n", stats.Records)
+	outf(cmd, "skipped:    %d\n", stats.Skipped)
 	if len(violations) == 0 {
 		return
 	}
-	cmd.Println("violations:")
+	outln(cmd, "violations:")
 	for _, v := range violations {
-		cmd.Printf("  line %d: %s\n", v.Line, v.Reason)
+		outf(cmd, "  line %d: %s\n", v.Line, v.Reason)
 	}
 }

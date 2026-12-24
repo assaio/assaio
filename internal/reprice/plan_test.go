@@ -1,6 +1,7 @@
 package reprice
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/assaio/assaio/internal/store"
@@ -8,10 +9,11 @@ import (
 
 func TestParsePlan(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		in      string
-		want    Plan
-		wantErr bool
+		name      string
+		in        string
+		want      Plan
+		wantErr   bool
+		wantNamed string
 	}{
 		{name: "name and price", in: "Max 20x=200", want: Plan{Name: "Max 20x", Monthly: 200, Source: SourceFlag}},
 		{name: "spaces and a dollar sign", in: " Pro = $20 ", want: Plan{Name: "Pro", Monthly: 20, Source: SourceFlag}},
@@ -19,13 +21,20 @@ func TestParsePlan(t *testing.T) {
 		{name: "no separator", in: "Max 20x", wantErr: true},
 		{name: "no name", in: "=200", wantErr: true},
 		{name: "not a price", in: "Max=free", wantErr: true},
-		{name: "free is not a plan", in: "Max=0", wantErr: true},
+		{name: "free is not a plan", in: "Max=0", wantErr: true, wantNamed: "got 0"},
+		{name: "negative", in: "Max=-20", wantErr: true, wantNamed: "got -20"},
+		{name: "NaN", in: "Max=NaN", wantErr: true, wantNamed: "got NaN"},
+		{name: "infinite", in: "Max=Inf", wantErr: true, wantNamed: "got +Inf"},
+		{name: "negative infinity", in: "Max=$-Inf", wantErr: true, wantNamed: "got -Inf"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ParsePlan(tc.in)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("ParsePlan(%q) = %+v, want an error", tc.in, got)
+				}
+				if !strings.Contains(err.Error(), tc.wantNamed) {
+					t.Errorf("ParsePlan(%q) error %q does not name the value (%q)", tc.in, err, tc.wantNamed)
 				}
 				return
 			}

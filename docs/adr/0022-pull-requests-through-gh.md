@@ -1,7 +1,11 @@
 # 22. `evidence --github` joins sessions to pull requests through the user's own `gh`
 
 ## Status
-Accepted (2026-09-30)
+Accepted (2026-09-30). Amended (2026-12-24) by [ADR 0026](0026-configured-git-identity.md) to
+apply the clone's configured identity after the reflog test for listed commits and set aside
+commits written under another address. The document uses `session-commit/v5` with `--github` and
+`session-commit/v4` without it, with R1–R4 unchanged except that R4's reason also replaces
+`other-identity-commits-only`.
 
 ## Context
 `evidence` (ADR 0018, ADR 0021) sees the commits reachable from `HEAD`. On a repository that

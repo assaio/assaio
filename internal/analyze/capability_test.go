@@ -19,11 +19,13 @@ const (
 	sessionTotalTool = "copilot-cli"
 )
 
+// sessionsFrom marks every session as run from a terminal, whatever the tool really records, so
+// these tests see the source's capability alone and never the start scope.
 func sessionsFrom(tool string, n int) []store.SessionRow {
 	out := make([]store.SessionRow, 0, n)
 	for i := range n {
 		out = append(out, store.SessionRow{
-			SessionID: tool + string(rune('a'+i)), Project: "p", Tool: tool,
+			SessionID: tool + string(rune('a'+i)), Project: "p", Tool: tool, Entrypoint: "cli",
 			FirstTs:      validatorsTestNow.Add(-time.Duration(i) * 3 * time.Hour),
 			LastTs:       validatorsTestNow,
 			Turns:        4,

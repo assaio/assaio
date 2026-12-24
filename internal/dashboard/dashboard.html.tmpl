@@ -66,6 +66,8 @@ table{border-collapse:collapse;width:100%;}
 svg{display:block;}
 button{font:inherit;}
 .tnum{font-family:var(--font-mono);font-variant-numeric:tabular-nums;}
+code{font-family:var(--font-mono);font-size:.94em;color:var(--ink);text-transform:none;}
+code.flag{white-space:nowrap;}
 
 /* ---------- page / sheet ---------- */
 .page{
@@ -84,6 +86,8 @@ button{font:inherit;}
   border-radius:var(--radius);
   box-shadow:var(--shadow);
   padding:44px 52px 40px;
+  /* anywhere, not break-word: only anywhere lets a long token shrink the grid track it sits in */
+  overflow-wrap:anywhere;
 }
 
 /* ---------- masthead ---------- */
@@ -243,6 +247,7 @@ button{font:inherit;}
   border-radius:3px;
   animation:fillIn 1.1s cubic-bezier(.4,0,.2,1) both;
 }
+.gauge--none{visibility:hidden;}
 .cell--watch .gauge__fill{background:var(--oxide);}
 .cell--neutral .gauge__fill{background:var(--muted);opacity:.45;}
 @keyframes fillIn{from{width:0;}to{width:var(--fill);}}
@@ -282,6 +287,7 @@ button{font:inherit;}
   padding:30px 0;
   border-top:1px solid var(--hairline);
 }
+.entry > *,.cell,.masthead__word,.lead__item > *{min-width:0;}
 .entry:first-child{border-top:none;padding-top:22px;}
 .entry__gutter{display:flex;flex-direction:column;gap:8px;}
 .entry__num{
@@ -385,7 +391,7 @@ button{font:inherit;}
 .faceplate--compact .gauge{height:5px;}
 
 .table-scroll{overflow-x:auto;margin-top:4px;}
-table.subpath{min-width:480px;}
+table.subpath{min-width:480px;overflow-wrap:normal;}
 table.subpath th{
   text-align:left;
   font:600 10px var(--font-mono);
@@ -466,7 +472,7 @@ table.subpath tbody tr:hover td{background:var(--bg);}
   .drilldown__stats{gap:24px;flex-wrap:wrap;}
   .projectbars li{flex-wrap:wrap;}
   .projectbars__name{width:auto;flex:1 1 auto;}
-  .projectbars__value{width:auto;}
+  .projectbars__value{width:auto;max-width:100%;}
   .projectbars__bar{flex:1 1 100%;order:3;margin-top:2px;}
   .teamlist li{flex-wrap:wrap;}
   .teamlist__name{width:auto;flex:1 1 auto;}
@@ -506,7 +512,7 @@ table.subpath tbody tr:hover td{background:var(--bg);}
 
   <div class="panel-label">
     <span><strong>{{(locale).VerdictLabel}}</strong> · {{len .Verdicts}} {{(locale).ReadsSuffix}}</span>
-    <span>{{.Inventory.Projects}} {{(locale).ProjectsSuffix}} · {{.Window}}</span>
+    <span>{{.Inventory.ProjectCount}} {{(locale).ProjectsSuffix}} · {{.Window}}</span>
   </div>
 
   {{/* EXTENSIBILITY SEAM: both ranges below iterate Data.Verdicts, the single source of
@@ -527,19 +533,19 @@ table.subpath tbody tr:hover td{background:var(--bg);}
       {{range .WorthAttention}}
       <li class="lead__item">
         <span class="lead__title">{{.Title}}</span>
-        <span class="lead__why">{{join .Reasons " · "}}</span>
+        <span class="lead__why">{{prose (join .Reasons " · ")}}</span>
       </li>
       {{end}}
     </ol>
-    <p class="lead__rule">{{(locale).RankingRule}}</p>
+    <p class="lead__rule">{{prose (locale).RankingRule}}</p>
     {{else}}
-    <p class="lead__none">{{(locale).NothingWorthAttention}}</p>
+    <p class="lead__none">{{prose (locale).NothingWorthAttention}}</p>
     {{end}}
   </section>
 
   <div class="panel-label">
     <span><strong>{{(locale).AssayLabel}}</strong> · {{(locale).AllProjects}}</span>
-    <span>{{.Inventory.Sessions}} {{(locale).SessionsLabel}} · {{.Inventory.ActiveDays}} {{(locale).ActiveDaysSuffix}}</span>
+    <span>{{.Inventory.Sessions}} {{(locale).EverySessionLabel}} · {{.Inventory.ActiveDays}} {{(locale).ActiveDaysSuffix}}</span>
   </div>
 
   <section class="ledger">
@@ -549,11 +555,11 @@ table.subpath tbody tr:hover td{background:var(--bg);}
   {{with .Drill}}
   <section class="drilldown">
     <h2 class="section-title">{{(locale).AssayLabel}} · <em>{{.Name}}</em></h2>
-    <p class="section-sub">{{(locale).DrillSubtitle}}</p>
+    <p class="section-sub">{{prose (locale).DrillSubtitle}}</p>
 
     <div class="drilldown__stats">
-      <div class="stat"><span class="stat__value tnum">{{.Lines}}</span><span class="stat__label">{{(locale).AILinesLabel}}</span></div>
-      <div class="stat"><span class="stat__value tnum">{{.Sessions}}</span><span class="stat__label">{{(locale).SessionsLabel}}</span></div>
+      <div class="stat"><span class="stat__value tnum">{{aiLines .Lines .LinesMeasured}}</span><span class="stat__label">{{(locale).AILinesLabel}}</span></div>
+      <div class="stat"><span class="stat__value tnum">{{.Sessions}}</span><span class="stat__label">{{(locale).ProjectSessionsLabel}}</span></div>
     </div>
 
     <div class="faceplate faceplate--compact">
@@ -568,16 +574,19 @@ table.subpath tbody tr:hover td{background:var(--bg);}
         </thead>
         <tbody>
           {{range .Subpaths}}
-          <tr><td>{{subpathName .Subpath}}</td><td class="tnum">{{.Lines}}</td><td class="tnum">{{.Sessions}}</td></tr>
+          <tr><td>{{subpathName .Subpath}}</td><td class="tnum">{{aiLines .Lines (subpathLinesMeasured .)}}</td><td class="tnum">{{.Sessions}}</td></tr>
           {{else}}
-          <tr><td colspan="3">{{(locale).NoSubpathData}}</td></tr>
+          <tr><td colspan="3">{{prose (locale).NoSubpathData}}</td></tr>
           {{end}}
         </tbody>
         <tfoot>
-          <tr><td>{{(locale).TotalRow}}</td><td class="tnum">{{.Lines}}</td><td class="tnum">{{.Sessions}}</td></tr>
+          <tr><td>{{(locale).TotalRow}}</td><td class="tnum">{{aiLines .Lines .LinesMeasured}}</td><td class="tnum">{{.Sessions}}</td></tr>
         </tfoot>
       </table>
     </div>
+    {{- if subpathLinesWithheld .Subpaths}}
+    <p class="section-sub">{{prose (locale).SubpathAbsentNote}}</p>
+    {{- end}}
   </section>
   {{end}}
 
@@ -587,11 +596,11 @@ table.subpath tbody tr:hover td{background:var(--bg);}
       <span><strong>{{(locale).TeamPanelLabel}}</strong></span>
       <span>{{.MemberCount}} {{(locale).MembersSuffix}}</span>
     </div>
-    <p class="section-sub">{{(locale).TeamCaption}}</p>
-    <p class="section-sub tnum">{{(locale).TeamTotalPrefix}} <strong>{{.LinesAdded}} {{(locale).AILinesLabel}}</strong> · <strong>{{.CostDisplay}}</strong></p>
+    <p class="section-sub">{{prose (locale).TeamCaption}}</p>
+    <p class="section-sub tnum">{{(locale).TeamTotalPrefix}} <strong>{{aiLines .LinesAdded .LinesMeasured}} {{(locale).AILinesLabel}}</strong> · <strong>{{.CostDisplay}}</strong></p>
     {{if .Suppressed}}
-    <p class="section-sub">{{(locale).TeamSuppressedCaption}}</p>
-    <p class="section-sub">{{(locale).TeamBandsLabel}}</p>
+    <p class="section-sub">{{prose (locale).TeamSuppressedCaption}}</p>
+    <p class="section-sub">{{prose (locale).TeamBandsLabel}}</p>
     <ul class="teamlist">
       {{range .Bands}}
       <li><span class="teamlist__name">{{.Sessions}} {{(locale).SessionsLabel}}</span><span class="teamlist__stats tnum">{{.Members}} {{(locale).MembersSuffix}}</span></li>
@@ -613,10 +622,10 @@ table.subpath tbody tr:hover td{background:var(--bg);}
   </section>
   {{end}}
 
-  <p class="footnote">{{(locale).CostBasisPrefix}} · <strong class="tnum">{{.CostBasis}}</strong> · {{(locale).CostBasisSuffix}}</p>
+  <p class="footnote">{{(locale).CostBasisPrefix}} · <strong class="tnum">{{.CostBasis}}</strong> · {{prose (locale).CostBasisSuffix}}</p>
 
   <footer class="colophon">
-    {{range .Caveats}}<p>{{.}}</p>{{end}}
+    {{range .Caveats}}<p>{{prose .}}</p>{{end}}
   </footer>
 
 </main>
@@ -667,7 +676,7 @@ table.subpath tbody tr:hover td{background:var(--bg);}
     <span class="cell__read cell__read--{{.R.Read.Key}}">{{.R.Read.Label}}</span>
     {{if .R.Caveats}}<span class="prov">{{(locale).ProvLabel}}</span>{{end}}
   </div>
-  <div class="gauge"><span class="gauge__fill" style="--fill:{{pct .R.Purity}}%"></span></div>
+  <div class="gauge{{if not .Measured}} gauge--none{{end}}">{{if .Measured}}<span class="gauge__fill" style="--fill:{{pct .R.Purity}}%"></span>{{end}}</div>
 </div>
 {{end}}
 
@@ -694,7 +703,7 @@ table.subpath tbody tr:hover td{background:var(--bg);}
       <div class="stat">
         <span class="stat__value{{if eq $j 0}} stat__value--accent{{end}}">{{$f.Value}}</span>
         <span class="stat__label">{{$f.Label}}</span>
-        {{if $f.Note}}<span class="stat__note">{{$f.Note}}</span>{{end}}
+        {{if $f.Note}}<span class="stat__note">{{prose $f.Note}}</span>{{end}}
       </div>
       {{end}}
     </div>
@@ -712,12 +721,12 @@ table.subpath tbody tr:hover td{background:var(--bg);}
         {{end}}
       </ul>
       {{else}}
-      <p class="entry__empty">{{(locale).NoBarsInWindow}}</p>
+      <p class="entry__empty">{{prose (locale).NoBarsInWindow}}</p>
       {{end}}
     </div>
     {{end}}
     {{range .R.Caveats}}<p class="entry__caveat">{{prose .}}</p>{{end}}
-    <p class="entry__conf entry__conf--{{.R.Confidence.Label}}">{{(locale).ConfidenceLabel}} — {{confidence .R.Confidence}}</p>
+    <p class="entry__conf entry__conf--{{.R.Confidence.Label}}">{{(locale).ConfidenceLabel}} — {{prose (confidence .R.Confidence)}}</p>
     <p class="entry__takeaway">{{prose .R.Takeaway}}</p>
   </div>
 </article>

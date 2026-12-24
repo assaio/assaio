@@ -30,7 +30,7 @@ retention horizon.
 | `tool` | `TEXT` | Source: `claude-code`, `codex`, `gemini-cli`, `copilot-cli`, `cline`, `agy` (Antigravity CLI), or `plugin:<name>` for an out-of-tree parser. |
 | `session_id` | `TEXT` | The tool's session/conversation ID. |
 | `ts` | `TEXT` | UTC RFC3339 timestamp. Day is `substr(ts,1,10)`. |
-| `model` | `TEXT` | Model name as recorded by the tool, or `''` when the source records none — Antigravity CLI writes one nowhere in its format. For an in-tree source, a later `backfill` fills a blank (Cline reads the name from a sidecar) and replaces a name when the re-read of the same file states a different one; exec-plugin rows keep their first answer. |
+| `model` | `TEXT` | Model name as recorded by the tool, or `''` when the source records none. Antigravity CLI records no model name. For an in-tree source, a later `backfill` fills a blank (Cline reads the name from a sidecar) and replaces a name if the same file gives a different one on re-read. Claude Code is the exception because several transcripts can carry one turn. An ordinary pass keeps a name over a blank and, of two different names, keeps the one that sorts last. Only a rebuild replaces the stored name outright with what the files on disk say. A rebuild is `backfill --full` or the first backfill of a build, provided the pass reads every transcript the store knows about that is still on disk. Exec-plugin rows keep their first answer. |
 | `input_tokens` | `INTEGER` | Non-cached input tokens. |
 | `output_tokens` | `INTEGER` | Output tokens. |
 | `cache_read_tokens` | `INTEGER` | Tokens served from cache. |
@@ -77,17 +77,27 @@ would show a real source at zero tokens and, if priced, a fabricated `$0`. The b
 figure, but direct SQL bypasses the check. For token and cost queries, use `WHERE tool <> 'agy'`, or
 check the depth matrix (`assaio-agent doctor`, `signals coverage`) before summing across sources.
 
-`report --format csv|json` carries `in`, `out`, `cache_read`, `cache_write`, `cache_write_1h`,
-`cache_write_tiered` and `cost`, so a row that holds one model (the default rows and `--by model`)
-reproduces its cost from its token columns and that model's prices; a row grouped `--by tool`,
-`project` or a label mixes models billed at different rates. `cache_write_1h` is the part of
-`cache_write` bought at the 1-hour cache lifetime and billed at its own rate; never add it to
-`cache_write`. Only Claude Code states the tier: `cache_write_1h` is `null` (an empty CSV cell) for
-a row with no such source, and `cache_write_tiered` is the part of `cache_write` from sources that
-do, so a 1-hour share is `cache_write_1h / cache_write_tiered`. Writes with no stated tier are
-billed at the standard write rate. Claude Code rows imported before assaio read the tier, whose
-transcripts are gone, carry `0` there. In CSV the two are the last columns. `effectiveness --format
-csv` adds activity and `$`/100-lines columns.
+`report --format csv|json` gives `null` (an empty CSV cell) for `in`, `out`, `cache_read`,
+`cache_write`, `reasoning` or `cache_write_1h` when no source in the row records that counter. A `0`
+is a measurement. Direct SQL shows `0` in both cases. Antigravity CLI records no token counters.
+Codex and Gemini CLI record no cache writes. Claude Code and Cline record no reasoning count. A row
+that groups sources sums each counter only over sources that record it, so `cache_write` covers only
+sources that record cache writes.
+
+A single-model row (the default rows and `--by model`) lets you reproduce `cost` from its token
+columns and that model's prices. Rows grouped by `--by tool`, `project` or a label can mix models
+billed at different rates. `cache_write_1h` is the part of `cache_write` bought at the 1-hour cache
+lifetime and billed at its own rate. Never add it to `cache_write`. Only Claude Code states the tier.
+`cache_write_tiered` is the part of `cache_write` from sources that state the tier, so the 1-hour
+share is `cache_write_1h / cache_write_tiered`. Writes with no stated tier are billed at the standard
+write rate. Claude Code rows imported before assaio read the tier carry `0` in `cache_write_1h` if
+their transcripts are gone.
+
+`reasoning` is part of `out`. Never add it to `out`. `out_reasoning_counted` is the part of `out`
+from sources that count reasoning separately, or `0` when none does. The reasoning share is
+`reasoning / out_reasoning_counted`. The last three CSV columns are `cache_write_1h`,
+`cache_write_tiered` and `out_reasoning_counted`, in that order. `effectiveness --format csv` adds
+activity and `$`/100-lines columns.
 
 **Cost is not stored.** The database holds tokens, not dollars. Reports compute cost from the
 embedded price table because prices change and unpriced models must remain blank. For cost figures,
@@ -100,19 +110,36 @@ store's only retention rule; `0` disables it, so the table grows without bound.
 
 **Three bookkeeping tables hold no usage:** `ingest_file` records each parsed input's path, size,
 mtime, and parsing build, making repeat `backfill` nearly free. `ingest_source` records files found,
-files read, records, skipped lines, and zero-token records for each source and run; [format-drift
+files read, records, skipped lines, and zero-token records for each source and run. [Format-drift
 canaries](../format-resilience.md) compare against it. `digest_snapshot` stores each `digest` run's
 verdicts and totals for the next comparison. All three are caches. Dropping them causes one slow
 re-parse, resets the drift baseline, and leaves one digest with nothing to compare against, but has
-no other cost. Each pass prunes `ingest_file` to files on disk; `ingest_source` keeps only the
-newest runs per tool. None grows with installation age. Run `assaio-agent compact` to return freed
-pages to the filesystem; SQLite does not do this automatically.
+no other cost. Each pass prunes `ingest_file` entries for missing files only under the log roots it
+searched. Entries under other roots stay. `ingest_source` keeps only the newest runs per tool. None
+grows with installation age. Run `assaio-agent compact` to return freed pages to the filesystem.
+SQLite does not do this automatically.
+
+**`covered_subagent` prevents double counting.** It holds one row per Claude Code sub-agent whose own
+turns are stored. The primary key is (`tool`, `dedupe_key`). `dedupe_key` is `agent:` followed by
+the sub-agent id, the same key its aggregate row would have in `usage_record`. `last_turn` is the
+time of its newest turn (UTC RFC3339). While the row exists, the aggregate stays out even after
+Claude Code deletes the sub-agent transcript. This table is not a cache. Dropping rows can bring
+back a double count. It grows by one short row per sub-agent. `clear` removes rows with the turns
+they represent. The upgrade that added the table inferred coverage from stored steps, which expire
+at `trace.horizon_days`. If an older sub-agent's steps and transcript are gone, re-reading the
+parent transcript can still store the aggregate alongside the turns.
+
+**`usage_record_pre_response_grain` holds Claude Code rows from before v0.12.** It has the same
+columns as `usage_record`, with one row per content block instead of one per API response. Summing
+both tables double-counts usage. No report reads this table. Only `clear --all` empties it.
 
 **Stability.** The schema is not a public API, before or after v1.0
-([compatibility](../compatibility.md)): a release may add, reshape or rewrite tables when a
-correction needs it. Pin direct queries to the version you wrote them against. For anything another
-program depends on, read `report`, `analyze` or `evidence` with `--format json`; those outputs are
-what v1.0 freezes.
+([compatibility](../compatibility.md)). A release may add, reshape or rewrite tables when a
+correction needs it. Pin direct queries to the version you wrote them against. For programs that
+need totals, use `report`, `analyze` or `evidence` with `--format json`. For individual records,
+`assaio-agent export` writes a window's records as versioned NDJSON (`assaio.snapshot/v1`). A
+`null` marks a counter the source does not record or a price that is unknown. Nothing is frozen
+before v1.0. At v1.0 the three JSON outputs and the snapshot schema freeze.
 
 ## Ready-made queries
 

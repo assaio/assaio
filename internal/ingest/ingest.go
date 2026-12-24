@@ -13,7 +13,10 @@ import (
 )
 
 type source struct {
-	tool  string
+	tool string
+	// roots is what files was discovered under, which bounds what their absence can mean
+	// (pruneVanished).
+	roots []string
 	files []string
 	// parse returns both readings of one file. A source with no sequence reading returns no
 	// steps; recordsOnly wraps the parsers that have one reading to give.
@@ -35,6 +38,7 @@ func recordsOnly(parse func(io.Reader) ([]usage.Record, int, error)) func(io.Rea
 // nowhere inside the transcript.
 type dirSource struct {
 	tool  string
+	roots []string
 	dirs  []string
 	parse func(dir string) ([]usage.Record, int, error)
 }
@@ -57,14 +61,14 @@ func Run(ctx context.Context, home string, st *store.Store, sources config.Sourc
 	}
 	cache := newProjectCache(salt)
 	var results []Result
-	seen := make(map[string]map[string]bool)
+	seen := make(map[string]discovery)
 
 	sk, err := newSkipper(ctx, st, opts.Full)
 	if err != nil {
 		return nil, err
 	}
 
-	claudeMain, claudeSub, err := discoverClaude(home, sources)
+	claudeRoots, claudeMain, claudeSub, err := discoverClaude(home, sources)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +82,7 @@ func Run(ctx context.Context, home string, st *store.Store, sources config.Sourc
 		return results, err
 	}
 	results = append(results, claudeResult)
-	seen[claudeResult.Tool] = pathSet(claudeMain, claudeSub)
+	seen[claudeResult.Tool] = discovery{roots: claudeRoots, paths: pathSet(claudeMain, claudeSub)}
 
 	discovered, err := discoverSources(home, sources)
 	if err != nil {
@@ -90,7 +94,7 @@ func Run(ctx context.Context, home string, st *store.Store, sources config.Sourc
 			return results, err
 		}
 		results = append(results, res)
-		seen[s.tool] = pathSet(s.files)
+		seen[s.tool] = discovery{roots: s.roots, paths: pathSet(s.files)}
 	}
 
 	dirSources, err := discoverDirSources(home, sources)
@@ -103,7 +107,7 @@ func Run(ctx context.Context, home string, st *store.Store, sources config.Sourc
 			return results, err
 		}
 		results = append(results, res)
-		seen[s.tool] = pathSet(s.dirs)
+		seen[s.tool] = discovery{roots: s.roots, paths: pathSet(s.dirs)}
 	}
 
 	at := time.Now()
@@ -136,7 +140,7 @@ func Run(ctx context.Context, home string, st *store.Store, sources config.Sourc
 // ingestInput skips one input this build already parsed unchanged, and otherwise parses
 // and inserts it. Only a clean parse is recorded, so a file that fails keeps being retried
 // and keeps being counted in Failed rather than disappearing from it on the next run.
-func ingestInput(ctx context.Context, st *store.Store, sk *skipper, cache *projectCache, res *Result,
+func ingestInput(ctx context.Context, sk *skipper, cache *projectCache, res *Result,
 	in input, parse func() (parsed, error),
 ) error {
 	if sk.skip(in) {
@@ -144,10 +148,10 @@ func ingestInput(ctx context.Context, st *store.Store, sk *skipper, cache *proje
 		return nil
 	}
 	p, err := parse()
-	if insErr := ingestParsed(ctx, st, cache, res, p.Records, p.Skipped, err); insErr != nil {
+	if insErr := ingestParsed(ctx, cache, res, p.Records, p.Skipped, err); insErr != nil {
 		return insErr
 	}
-	if insErr := ingestSteps(ctx, st, res, p.Steps); insErr != nil {
+	if insErr := ingestSteps(ctx, res, p.Steps); insErr != nil {
 		return insErr
 	}
 	if err == nil {
@@ -159,31 +163,41 @@ func ingestInput(ctx context.Context, st *store.Store, sk *skipper, cache *proje
 // ingestSource parses and inserts every file for one tool source, counting failed
 // files without aborting the rest. cache memoizes project resolution across files.
 func ingestSource(ctx context.Context, st *store.Store, sk *skipper, s source, cache *projectCache, horizon time.Time) (Result, error) {
-	res := Result{Tool: s.tool, Files: len(s.files), horizon: horizon}
-	for _, path := range s.files {
-		err := ingestInput(ctx, st, sk, cache, &res, fileInput(path, s.tool), func() (parsed, error) {
-			recs, steps, skipped, err := parseFile(path, s.parse)
+	inputs := signAll(s.files, s.tool, fileInput)
+	res, err := startResult(ctx, st, sk, s.tool, inputs, horizon)
+	if err != nil {
+		return res, err
+	}
+	for _, in := range inputs {
+		err := ingestInput(ctx, sk, cache, &res, in, func() (parsed, error) {
+			recs, steps, skipped, err := parseFile(in.path, s.parse)
 			return parsed{Records: recs, Steps: steps, Skipped: skipped}, err
 		})
 		if err != nil {
 			return res, err
 		}
 	}
-	return res, nil
+	err = res.settle(ctx)
+	return res, err
 }
 
 // ingestDirs parses and inserts every directory-shaped input for one tool, counting failed
 // directories without aborting the rest. cache memoizes project resolution across dirs.
 func ingestDirs(ctx context.Context, st *store.Store, sk *skipper, s dirSource, cache *projectCache, horizon time.Time) (Result, error) {
-	res := Result{Tool: s.tool, Files: len(s.dirs), horizon: horizon}
-	for _, dir := range s.dirs {
-		err := ingestInput(ctx, st, sk, cache, &res, dirInput(dir, res.Tool), func() (parsed, error) {
-			recs, skipped, err := s.parse(dir)
+	inputs := signAll(s.dirs, s.tool, dirInput)
+	res, err := startResult(ctx, st, sk, s.tool, inputs, horizon)
+	if err != nil {
+		return res, err
+	}
+	for _, in := range inputs {
+		err := ingestInput(ctx, sk, cache, &res, in, func() (parsed, error) {
+			recs, skipped, err := s.parse(in.path)
 			return parsed{Records: recs, Skipped: skipped}, err
 		})
 		if err != nil {
 			return res, err
 		}
 	}
-	return res, nil
+	err = res.settle(ctx)
+	return res, err
 }

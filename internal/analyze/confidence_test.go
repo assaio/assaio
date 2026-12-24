@@ -335,7 +335,10 @@ func everySignalInput(t *testing.T) Input {
 		u.ToolReads, u.ToolSearches, u.ToolCommands, u.ToolWrites = 4, 3, 2, 3
 		u.ToolErrors = 1
 	}
-	in.TurnSizing = []store.ModelTurns{{Model: "claude-opus-4-5", Turns: 40, SmallTurns: 4}}
+	in.TurnSizing = []store.ModelTurns{{
+		Model: "claude-opus-4-5", Turns: 40, SmallTurns: 4,
+		ByTool: []store.ToolTurns{{Tool: "claude-code", Turns: 40, NoCallTurns: 30, SmallNoCallTurns: 4}},
+	}}
 	in.Skills = []store.AttributionRow{{Name: "code-review", Tokens: 1200, Lines: 40, Records: 6, Sessions: 2}}
 	in.Agents = []store.AttributionRow{{Name: "general-purpose", Tokens: 800, Lines: 20, Records: 4, Sessions: 1}}
 	built := BuildInput(in.Usage, in.Sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})

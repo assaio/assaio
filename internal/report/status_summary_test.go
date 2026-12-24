@@ -38,7 +38,7 @@ func TestRenderStatusSummaryWithData(t *testing.T) {
 		"Hot — where spend concentrates", "web",
 		"Going stale", "infra", "2026-07-02",
 		"Dormant tools", "codex", "set up, no recent activity",
-		"directional", "never a per-person metric",
+		"directional", "never a per-person metric", effLayerNote,
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("status summary missing %q: %s", want, out)

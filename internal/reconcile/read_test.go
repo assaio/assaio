@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,8 +41,8 @@ not-a-date,claude-sonnet-4-5,900,12.25,USD
 	if !exp.Rows[0].TokensStated || exp.Rows[0].Tokens != 1200 {
 		t.Fatalf("tokens = %d stated=%v", exp.Rows[0].Tokens, exp.Rows[0].TokensStated)
 	}
-	if exp.Currency != "USD" {
-		t.Fatalf("currency = %q", exp.Currency)
+	if got := exp.currencyNames(); !slices.Equal(got, []string{"USD"}) {
+		t.Fatalf("currencies = %q", got)
 	}
 	if exp.Binding.Day != "Usage Date" || exp.Binding.Cost != "Cost USD" {
 		t.Fatalf("binding = %+v", exp.Binding)
@@ -102,6 +103,50 @@ func TestOverridesWinOverAliases(t *testing.T) {
 	}
 	if exp.Rows[0].Cost != 9.99 {
 		t.Fatalf("cost = %v, want the overridden column's 9.99", exp.Rows[0].Cost)
+	}
+}
+
+func TestReadFileSkipsALeadingByteOrderMark(t *testing.T) {
+	const bom = "\xef\xbb\xbf"
+	for _, tt := range []struct{ name, file, body string }{
+		{"csv", "usage.csv", bom + "date,cost\n2026-08-01,4.72\n"},
+		{"csv with quoted headers", "usage.csv", bom + "\"date\",\"cost\"\n2026-08-01,4.72\n"},
+		{"json", "usage.json", bom + `[{"date":"2026-08-01","cost":4.72}]`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			exp, err := ReadFile(writeTemp(t, tt.file, tt.body), nil)
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+			if exp.Binding.Day != "date" || len(exp.Rows) != 1 || exp.Rows[0].Cost != 4.72 {
+				t.Fatalf("binding = %+v, rows = %+v", exp.Binding, exp.Rows)
+			}
+		})
+	}
+}
+
+func TestUnreadableAmountsAreSkippedAndCounted(t *testing.T) {
+	for _, bad := range []string{"NaN", "Inf", "-Inf", `"12,50"`, `"1.234,50"`} {
+		t.Run(bad, func(t *testing.T) {
+			path := writeTemp(t, "usage.csv", "date,cost\n2026-08-01,10\n2026-08-01,"+bad+"\n")
+			exp, err := ReadFile(path, nil)
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+			if exp.Skipped != 1 || exp.Total != 2 || exp.Cost(nil) != 10 {
+				t.Fatalf("skipped %d of %d, total cost %v; want 1 of 2 and 10", exp.Skipped, exp.Total, exp.Cost(nil))
+			}
+		})
+	}
+}
+
+// With no readable row both sides of the comparison are empty, which would render as two
+// totals that agree.
+func TestReadFileRefusesAnExportWithNoReadableRow(t *testing.T) {
+	path := writeTemp(t, "usage.csv", "date,cost\n2026-08-01,\"12,50\"\n2026-08-02,\"9,99\"\n")
+	_, err := ReadFile(path, nil)
+	if err == nil || !strings.Contains(err.Error(), "none of the 2 data rows") {
+		t.Fatalf("err = %v, want a refusal counting the unreadable rows", err)
 	}
 }
 

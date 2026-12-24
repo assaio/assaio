@@ -94,26 +94,13 @@ its own id (`B192`) and a milestone to arrive through, above.
 
 ## After the agent skill — "Reusable contracts"
 
-Proposed by the 2026-09-26 framework audit. Users can already write exec parsers, metrics and
-rules and script over `report` and `analyze` JSON; a fuller analytical contract that outside
-programs can rely on remains untested. [ROADMAP.md](ROADMAP.md#2b-a-public-analytical-export)
-owns the order: the evidence graph (repository identity shipped in v0.35.0) and the agent skill,
-then a small export, then typed plugin states and richer parser counters.
+The 2026-09-26 framework audit proposed this section. Users can write exec parsers, metrics and
+rules and script over `report` and `analyze` JSON. `export` shipped the fuller analytical
+contract in v0.40.0 as a small snapshot (`assaio.snapshot/v1`). Whether outside programs rely
+on it remains untested. `B06` covers the missing published schema and accept/refuse vectors.
+[ROADMAP.md](ROADMAP.md#2b-a-public-analytical-export) sets the order. Repository identity
+shipped in v0.35.0. Typed plugin states and richer parser counters come next.
 
-- [ ] **B211 · a versioned analytical snapshot** — M · both — a deterministic NDJSON export: a
-  manifest (window end, grain, build, price-table date), then allow-listed usage and session
-  records and, where stored, bounded step sequences. Each record states its source capability,
-  cost basis including every cache tier, price and parser provenance, correction state and
-  repository-identity status; the manifest counts rejected, unpriced and truncated input. An
-  unknown price or an absent counter stays `null`, never `0`. Today's `report` rows do not meet
-  that: `cache_write` exports 0 for Codex and Gemini CLI, which do not record it, and
-  `reasoning` exports 0 for Claude Code and Cline, which do not record it. A CLI consumer
-  fixture reproduces the eligible totals, including after an older row is corrected. Never
-  exported: full ingest paths, secrets, private tables. Backup and incremental sync are separate
-  contracts; an incremental export needs correction and deletion semantics, not a timestamp
-  cursor. Today's aggregate outputs do not yet meet the v1 export guarantee in
-  [compatibility](docs/compatibility.md#not-frozen-and-guaranteed-instead); this is the path to
-  it. `B06` and `B99` then publish its schema and vectors.
 - [ ] **B213 · typed completeness for plugin inputs and results** — M · both — a metric plugin
   denied an input it declared learns it from `withheld`, but its verdict records the refusal
   only as a caveat, and a rule plugin receives verdicts with no machine-readable state for it.
@@ -139,7 +126,7 @@ then a small export, then typed plugin states and richer parser counters.
   the reader reached a decision or a precise account of what is missing. Five solo users and
   three teams are targets for voluntary sessions, not telemetry and not results.
 - [ ] **B217 · worked solutions built only on public contracts** — M · both — three examples
-  that run in the test suite: a Python metric plus rule, a DuckDB query over the `B211`
+  that run in the test suite: a Python metric plus rule, a DuckDB query over the `export`
   snapshot, and an offline project digest or CI check. They cover one repository and a monorepo,
   mixed tools, unpriced and activity-only records and unresolved repository identity, and import
   no internal Go package and no SQLite table. It counts as proof when at least two people
@@ -264,9 +251,10 @@ on, since a link to a merged pull request is only as good as the session it link
   *field* is on a meaningful share — 2,691 of 13,038 tool results in a 400-transcript sample —
   and its *value* is `false` on every one: `"userModified":true` appears in **0 of 5,706
   transcripts, ~5 GB**. A signal built on it would be structurally zero and nobody would notice.
-  The field is now read into the step timeline's outcome so a different plan, model or user
-  reveals it (the `B107` template: a zero nobody looked at and a zero the vendor reported are
-  different facts), and it stays out of the signal catalog until one does. `rework` remains the
+  Nothing reads `userModified` today, as `B147` notes. Reading it would let a different plan,
+  model or user reveal a `true` value. The distinction matters for the same reason as in `B107`.
+  An unchecked field and a zero reported by the vendor are different facts. Keep it out of the
+  signal catalog until a real `true` value appears. `rework` remains the
   proxy it says it is.
 - [ ] **B112 · attribution beyond skill and sub-agent, and the build that wrote the line** — M ·
   solo — Claude stamps `attributionPlugin` and `attributionMcpServer`/`attributionMcpTool` on a
@@ -281,8 +269,10 @@ on, since a link to a merged pull request is only as good as the session it link
   signal promising to "distinguish a turn that finished from one that was stopped" would ship a
   permanently empty bucket. What does fire is `toolDenialKind` (automode-blocked, user-rejected,
   automode-unavailable, permission-rule) and `stop_reason` as a continuation-versus-finish
-  discriminator (tool_use 18,330 against end_turn 512). All of it is read into the step
-  timeline's outcome vocabulary; none of it claims a signal yet. Codex's
+  discriminator (tool_use 18,330 against end_turn 512). `toolDenialKind` gives the step outcome `denied`.
+  Of the `stop_reason` values, only `max_tokens` gives an outcome (`truncated`). Nothing reads
+  `interrupted` or Codex's `turn_aborted`, and the outcome vocabulary has no member for either.
+  None of these fields supplies a signal yet. Codex's
   `changes.<path>.{type,move_path}` is untouched by this measurement and still belongs here: an
   add, an update and a rename are one undifferentiated edit today.
 - [ ] **B114 · Codex states its own limits** — M · both — `payload.info.model_context_window` is
@@ -319,7 +309,7 @@ does not ship.
   deprecation window and a conformance fixture, and **lands with the protocol freeze (`B23`)**
   rather than before it — settled by [ADR 0016](docs/adr/0016-usage-is-a-store-row-not-an-event.md),
   which puts that breaking type change behind the evidence graph and with the contract
-  freeze. See [ADR 0008](docs/adr/0008-signal-catalog.md). A public export adapter (`B211`) does not wait for this: it reads the store types and publishes records of its own.
+  freeze. See [ADR 0008](docs/adr/0008-signal-catalog.md). A public export adapter (`export`) does not wait for this: it reads the store types and publishes records of its own.
   **Three requirements came out of building the git collector** rather than being guessed at:
   (1) a validator receives `[]store.UsageRow`, so there is no shape in which it could read a
   commit observation at all — the context has to serve *heterogeneous* observation streams
@@ -347,23 +337,22 @@ does not ship.
   migration, a size bound and a cleanup path, so none is worth guessing at. Path-level storage
   stays out entirely until something needs it: `B91` never records a path, so there is no
   opt-in to design yet. See [ADR 0009](docs/adr/0009-local-git-evidence-collector.md).
-- [ ] **B232 · establish remaining PR outcome sources and corpus** — M · both — B231's
-  bounded observation slice shipped in v0.38. The additive raw dismissal slice records actual
-  source-stated PR events, nullable review joins and separate timeline/filter/slice coverage
-  ([ADR 0025](docs/adr/0025-bounded-review-dismissals.md)); it derives no rounds or new rates.
-  Remaining gates: authoritative review transitions and round boundaries with real
-  changes_requested-dismissal, null-review and over-100-dismissal cases; a complete workflow
-  source covering lost/force-pushed commits, attempts and PR associations with comparable
-  populations; an authoritative read-side applied method with distinguishable real one-parent
-  squash/rebase cases; and an explicit content-free read-side original/revert relation.
-  Each track needs explicit coverage and real positive, negative and unknown conformance cases
-  before further derived rates. Synthetic cases cannot close real-corpus gaps. No causal session
-  outcomes. See [the finite source study](docs/github-source-feasibility.md).
-- [ ] **B230 · attribution by this clone's configured git identity** — M · both — git can match
-  the configured author identity and return only hashes, which would tell a teammate's commits from
-  the user's where time alone cannot. It is the first use of identity in attribution, so it needs its
-  own ADR, a stated miss for commits made under another address, and a corpus scenario where it must
-  not resolve two people's commits (ADR 0022 rejected it for `evidence --github`).
+- [ ] **B232 · establish remaining PR outcome sources and corpus** — M · both — bounded
+  observations shipped in v0.38 and raw review dismissals in v0.39
+  ([ADR 0025](docs/adr/0025-bounded-review-dismissals.md)). v0.40 closed the dismissal capture
+  gate with real cases of a dismissed changes-requested review, a dismissal with a null review
+  and more than 100 dismissals on one PR. The last case confirms that truncation is reported.
+  Earlier events remain unreadable. The non-random sample of 7,858 PRs in 44 repositories
+  supports no rate. The only previous states seen were approved and changes-requested.
+  Authoritative review transitions and round boundaries remain open. The corpus covers
+  dismissals but lacks the other transitions. A complete workflow source must cover lost and
+  force-pushed commits, attempts and PR associations across comparable populations. The applied
+  merge method needs an authoritative read-side source and real one-parent cases that
+  distinguish squash from rebase. An original PR and its revert need an explicit, content-free
+  read-side relation. Each gate needs explicit coverage and real positive, negative and unknown
+  conformance cases before any further derived rate. Only dismissals have those cases today.
+  Synthetic cases cannot close a real-corpus gap. No causal session outcomes.
+  See [the finite source study](docs/github-source-feasibility.md).
 - [ ] **B225 · an exec port for issue-tracker observations** — L · both — resolved issues are
   the one delivery edge with no item here. It follows the ADR 0003 posture: an ADR and a
   feasibility spike first (can GitHub and Jira return issue→PR links without reading issue
@@ -384,29 +373,35 @@ does not ship.
   reference was deliberately cut from session annotations rather than shipped as a bare
   string, because a session→change pointer is a claim that must carry its method and
   confidence, not a category label — see [ADR 0006](docs/adr/0006-session-annotations.md).
-  **The conformance corpus (`B93`, shipped) is the specification to build against**, and
-  writing it surfaced a requirement that was not obvious: "identity compatibility" is not an
-  available method today, because a commit observation carries no author at all. The
-  `overlapping-users` scenario therefore *requires* ambiguity, and separating those sessions
-  means changing what an observation carries — a privacy decision under ADR 0020,
-  not a better ranking. See [ADR 0010](docs/adr/0010-attribution-conformance-corpus.md).
-  **v0.27 ships the local session→commit portion, not this whole item**: algorithm
-  `session-commit/v1` emits confidence-bearing matched, ambiguous and unmatched results from
-  project plus bounded time evidence, keeps alternatives, honours the corpus's confirmed links,
-  and stores nothing.
-  `evidence --github` (`session-commit/v3`, ADR 0022) names the pull requests a candidate
-  commit belongs to. Explicit markers, branch, identity and file-category compatibility,
-  persisted corrections, stored edges and durable replay remain open.
+  **The conformance corpus (`B93`, shipped) is the specification to build against.**
+  See [ADR 0010](docs/adr/0010-attribution-conformance-corpus.md). The local session→commit
+  part shipped in v0.27. It reports matched, ambiguous and unmatched results with confidence,
+  keeps alternatives, honours confirmed links in the corpus and stores nothing.
+  `evidence --github` names the pull requests a candidate commit belongs to (v0.36, ADR 0022).
+  Since v0.40, `evidence` can check identity within one clone. It asks git which commits carry
+  the clone's configured `user.email`. A commit under another address drops out unless GitHub
+  itself landed it. In that case its authorship is unknown and it remains a candidate
+  (ADR 0026). No other forge is recognised. The commit observation still carries no author.
+  The matching hashes form a separate set. Identity can only remove candidates. Without a
+  configured address, `overlapping-users` still requires ambiguity. Two people sharing one
+  address also remain ambiguous. The current algorithms are `session-commit/v4` and
+  `session-commit/v5`. Explicit markers, branch and file-category compatibility, persisted
+  corrections, stored edges and durable replay remain open.
 - [ ] **B94 · `outcomes` funnel + `evidence explain`** — M · both — the first visible path:
   sessions → sessions with edits → linked commits → linked PRs → passing CI → merged →
   surviving, sliced by tool, model, project, task annotation and confidence band, always
   showing the unattributed and insufficient-evidence share. `evidence explain <edge>` says why
   a link was or was not made. No causal language anywhere in it.
-  **v0.27 ships only the first visible row of this path**: `evidence` shows session→commit
-  population coverage, candidates, alternatives, method, provenance, confidence and abstention
-  reason in text or JSON. There is no edit-stage funnel, slicing, edge identifier or separate
-  `evidence explain`, and no review, CI, merge or survival join yet; `evidence --github` names the pull requests
-  a candidate commit belongs to and their state, and derives no rate from them.
+  **`evidence`** shows session→commit population coverage, candidates, alternatives, method,
+  provenance, confidence and reason for abstention in text or JSON (v0.27). `evidence --github`
+  names a candidate commit's pull requests and their state (v0.36). It adds bounded review,
+  latest-head check, suite and run observations (v0.37 and v0.38) and review dismissals (v0.39).
+  Its only derived share is the request-change snapshot share among the named merged PRs.
+  It withholds the share unless every such PR has a complete, usable review population.
+  It prints a percentage only for 5 or more such PRs. These observations describe PRs.
+  There is still no join that treats review, CI, merge or survival as a session outcome.
+  The funnel still lacks the edit stage and slicing by tool, model, project, annotation or
+  confidence. An edge identifier and a separate `evidence explain` also remain open.
 - [ ] **B153 · what a change costs after it is written** — M/L · both — "AI lines" counts
   what was produced, never what it took to land. Once a session links to a pull request, the
   downstream burden becomes countable as named signals rather than adjectives: review rounds
@@ -496,9 +491,12 @@ recommendation can rest on outcome rather than on activity.
 A team self-hosts it, sees cross-tool adoption and delivery outcomes, and cannot build a
 leaderboard from it.
 
-- [ ] **B22 · server hardening** — M · team — TLS/reverse-proxy guidance, per-member tokens
-  and roles, retention and deletion policy, chunked/resumable sync, health and migration
-  checks, backup/restore, bounded ingestion queues.
+- [ ] **B22 · server hardening** — M · team — the dashboard still uses one shared read token.
+  Add roles, a credential per reader and token rotation. Define retention and deletion policy.
+  Add chunked, resumable sync, health and migration checks, backups, a restore drill and bounded
+  ingestion queues. v0.24 added rate limits and bearer tokens on every route except `/healthz`.
+  v0.37 added one write token per member. Guidance for running behind a TLS reverse proxy is
+  already available.
 - [ ] **B09 · team-evenness** — M · team — Lorenz/Gini spread of usage across pseudonymized
   members with a minimum-cohort (≥5) guard. "Broad adoption, or two power users?" — never a
   ranked list.
@@ -520,11 +518,15 @@ speak a standard rather than only its own dialect.
   APIs so the reconciliation runs unattended instead of from a downloaded export. Network- and
   credential-gated; pulls vendor aggregates only, never uploads logs. Deliberately second: the
   offline import carries most of the value and needs nobody's key.
-- [ ] **B16 · context-utilization** — M · both — vendored model context-window table (like
-  the price table) → peak context vs model limit, near-limit share, and honest right-sizing
-  hints. Prerequisite for pricing long-context and cache tiers instead of one flat rate. For
-  Codex the table is unnecessary: the log states `model_context_window` on every `token_count`
-  (`B114`), which is a stronger source than a snapshot assaio maintains.
+- [ ] **B16 · context-utilization, and long-context prices** — M · both — vendor a table of
+  model context windows like the price table. Use it to compare peak context with the model
+  limit, show the near-limit share and suggest when a smaller window would fit. Codex already
+  states `model_context_window` on every `token_count` (`B114`) and needs no lookup.
+  Long-context pricing needs each request's size. The price table already lists higher rates
+  for some models, and the 1-hour cache-write rate already applies. Daily totals leave every
+  request at the base rate, understating API-equivalent cost above the long-context threshold.
+  `doctor`, `explain` and `reprice` disclose this. Price each record or store the tier each
+  request fell in. State what a source that reports only session totals can support.
 - [ ] **B98 · OpenTelemetry GenAI mapping + content-free ingest** — M/L · both — publish a
   field mapping between assaio's canonical events and the OTel GenAI semantic conventions
   (model, tokens, tool calls, agent and operation identity, session), then ingest only the
@@ -601,8 +603,13 @@ was under the v1.0 heading while its own text said it is not a v1.0 condition.
   plus its coverage; still to add the per-model/project breakdown and a week-over-week trend.
 - [ ] **B34 · model-freshness / lock-in** — S · both — single-model dependence and
   share of usage on unknown/legacy-priced models.
-- [ ] **B35 · entrypoint-mix** — S · both — CLI vs IDE vs hook usage and where
-  friction (rejections) differs; the stored `entrypoint` column is unused today.
+- [ ] **B35 · entrypoint-mix** — S · both — show how usage splits across terminal, IDE, SDK and
+  hook runs and compare rejections across those groups. `report --by entrypoint` groups by the
+  stored `entrypoint` column. `mark --suggest` derives labels from it. Session metrics, the
+  session line of `status` and trace detectors use it to select sessions. `evidence` and
+  `export` state each session's start class. A validator still needs to show the mix and
+  compare friction. It must state the share of sessions with no recorded start. Gemini CLI,
+  Copilot CLI, Cline and Antigravity CLI record none. `B237` covers recognizing IDE starts.
 - [ ] **B36 · marathon: long- vs short-session efficiency** — S · solo — p95 session
   active minutes ships in `rhythm`; still to compare output and thrash between long and
   short sessions, since thrash correlates with marathons.
@@ -654,8 +661,9 @@ was under the v1.0 heading while its own text said it is not a v1.0 condition.
 - [ ] **B42 · server-side exec metrics** — M · team — lift the ADR 0004 non-goal safely: trusted
   server configuration, budgeted background runs, and validated results cached for reads. An
   HTTP read never starts a program, and a member's upload never installs one. Team data reuse
-  starts from a server-side run of the `B211` export; an authenticated, bounded HTTP query
-  follows a named consumer. `B22` owns scopes, resumable sync, retention and recovery.
+  starts with a server-side run of `export`. The command currently refuses a store with team
+  member rows. First decide what a member row may carry in the snapshot. An authenticated,
+  bounded HTTP query follows a named consumer. `B22` owns scopes, resumable sync, retention and recovery.
 - [ ] **B12 · GitHub Action** — M · team — packaged action running `check` as a gate
   plus a PR comment with movers/effectiveness for the changed window.
 
@@ -664,11 +672,14 @@ was under the v1.0 heading while its own text said it is not a v1.0 condition.
 Sourced from public evidence rather than from this machine, which is the point: the roadmap
 had been growing from one maintainer's dogfooding, and that is a sample of one.
 
-- [ ] **B157 · Cline's second root** — S · both — the standalone Cline CLI stores tasks under
-  `~/.cline/tasks/<id>/`, overridable by `--data-dir` / `CLINE_DATA_DIR`
+- [ ] **B157 · Cline's second root** — S · both — assaio reads Cline tasks from VS Code,
+  VS Code Insiders, VSCodium and Cursor. It also reads `tasks/<id>/` under the Cline CLI data
+  directory `~/.cline/data`. The CLI reference names `~/.cline/tasks/<id>/` and an override
+  through `--data-dir` or `CLINE_DATA_DIR`
   ([docs.cline.bot/cli/cli-reference](https://docs.cline.bot/cli/cli-reference), retrieved
-  2026-08-11); assaio discovers only the VS Code root, so a Cline-CLI user gets zero rows and
-  no warning. Discovery work, not new parsing.
+  2026-08-11). assaio reads neither that path nor the variable. Check which path a current CLI
+  installation writes, then update discovery. The parser needs no change. Until then, set
+  `sources.cline` in the config to name another root.
 - [ ] **B158 · Copilot's OTel file exporter** — M · both — `COPILOT_OTEL_ENABLED=true` with a
   file exporter writes token, cache and reasoning counts to `~/.copilot/otel/*.jsonl`
   ([ccusage.com/guide/copilot](https://ccusage.com/guide/copilot/); GitHub shipped
@@ -701,13 +712,13 @@ had been growing from one maintainer's dogfooding, and that is a sample of one.
   why this is a design question rather than a patch, and why the shipped answer is a caveat
   about what could not be checked instead of a claim about what happened.
 - [ ] **B162 · a destructive command that cannot be pointed at the wrong store** — S/M · both —
-  `clear` has no `--db`: it always acts on the default local store, and there is no environment
-  variable either. v0.17 made it print the path and record count before deleting, which is the
-  cheap half. The open question is the other half — whether a command that deletes should accept
-  a target at all (making the mistake possible in a new way), or should refuse when the store it
-  found is not the one the invocation implies. Raised by a real incident: a tooling run set a
-  variable that does not exist, expected `clear --all --yes` to apply to a copy, and emptied a
-  513,617-row store. `--yes` skipping the prompt is the other half of why it was silent.
+  `clear` has no `--db`. It follows `XDG_DATA_HOME` when that variable moves the data directory.
+  Since v0.17 it prints the path and record count before deleting. Since v0.40 a run without
+  `--yes` prints what the selected scope would delete before refusing. A tooling run set a
+  variable that does not exist and expected `clear --all --yes` to act on a copy. It emptied a
+  513,617-row store. Decide whether `clear` should accept an explicit target, which introduces
+  another way to select the wrong store, or refuse when the store it finds differs from the
+  one the invocation implies.
 
 ## Pool — from the 2026-08-12 needs research
 
@@ -792,7 +803,7 @@ that item (`B60`) rather than becoming a new one.
 - [ ] **B46 · completions + man pages** — S · both — cobra generators, shipped via
   goreleaser.
 - [ ] **B47 · exports** — M · team — an OpenMetrics endpoint on `serve` for Grafana and a
-  Parquet dump, each after a named consumer; the NDJSON snapshot is `B211`.
+  Parquet dump, each after a named consumer; the NDJSON snapshot is `export`.
 - [ ] **B66 · Scoop bucket (Windows)** — S · both — `scoops:` block in goreleaser
   publishing to a new `assaio/scoop-bucket` repo. Prerequisite: extend the release
   PAT's repository access to that bucket, or the next tag's release fails at the
@@ -800,22 +811,29 @@ that item (`B60`) rather than becoming a new one.
 - [ ] **B67 · winget manifest** — M · both — automated manifest PR to
   `microsoft/winget-pkgs` on release (goreleaser supports it); a heavier review loop
   than Scoop, so Scoop first.
-- [ ] **B06 · JSON Schemas for the metric envelope and result** — S · both — publish
-  machine-readable schemas under `docs/schemas/` for the Input a metric plugin is sent and the
-  Result it returns, so a plugin can be validated by a generic tool rather than by reading
-  prose. `docs/conformance/` already publishes accept/refuse vectors for the same boundary; a
-  schema is the other half, and the two must not be able to disagree. The scaffolder this item
-  used to carry shipped in v0.25 as `plugins init --kind parser|metric|rule --lang
-  go|python|sh`.
+- [ ] **B06 · JSON Schemas for the metric envelope and result, and for the analytical snapshot** — S · both —
+  publish machine-readable schemas under `docs/schemas/` so generic tools can
+  validate the Input a metric plugin receives, the Result it returns and the snapshot that
+  `export` writes. `docs/conformance/` already publishes accept/refuse vectors for the plugin
+  boundaries. `assaio.snapshot/v1` has neither a published schema nor vectors. Go types and a
+  test listing every allowed field define the contract today. The manifest names each figure's
+  measurement layer. Publish the snapshot vectors alongside the plugin vectors and check that
+  the schemas and vectors cannot disagree.
 - [ ] **B08 · a second locale** — S · both — add one `i18n.Catalog` beside `en` and a case in
   `i18n.For`, proving the scaffolding with a real language. v0.4 built the catalog (dashboard
-  chrome, statusline words, the 18 explain pages); what remains is translating it and choosing
+  chrome, statusline words, the 21 explain pages); what remains is translating it and choosing
   how a locale is selected. Data-derived validator text stays out of scope: translating it
   needs message templates for the interpolated numbers.
 - [ ] **B86 · contributor entry points** — S · both — public issues cut from the top
   backlog items, labels (`good first issue`, `help wanted`, `connector`, `metric`,
   `parser-drift`, `research-needed`, `privacy-review`), Discussions categories, and a short
   architecture map showing where a parser, metric, rule, connector or dashboard change belongs.
+- [ ] **B246 · `share` sessions and limit line** — S · solo — in `share --demo`, all sample
+  sessions start at 10:00. The scene draws one ray per session ("angle = hour started"), so
+  all rays overlap in a single line. Real stores are unaffected. Vary the sample start hours
+  but keep them within working hours regardless of when the demo runs. On 9:16 frames, scene
+  text scales by 1.35. The limit line at the foot of each frame looks small beside it because
+  both formats cap it at 19 px. Scale it too so readers can see what the figures cover.
 
 ## Pool — dashboard
 
@@ -827,6 +845,13 @@ that item (`B60`) rather than becoming a new one.
   projects instead of only the top one.
 - [ ] **B51 · print stylesheet** — S · team — a PDF-able layout for management
   readouts.
+- [ ] **B247 · commands and identifiers** — S · both — the dashboard styles backticked spans
+  and bare flags as code. Two messages in the `intent` verdict put `assaio-agent mark` in
+  single quotes. Only `--task` gets code styling in one, and nothing does in the other.
+  In `subscription-fit`, `config.pricing.monthly_subscription_cost` has no markup. Wrap both
+  commands and the key in backticks. In generated guides, inline code can wrap at any character.
+  At 1280 px, an identifier splits mid-word in the export guide's manifest table. Keep words
+  whole when identifiers wrap in narrow table cells.
 
 ## Pool — connectors
 
@@ -838,7 +863,7 @@ a tool used by one organization is usually better served by an out-of-tree
   newer relational `opencode.db`). Assistant messages carry `tokens{input,output,reasoning,
   cache{read,write}}`, `cost`, `modelID`, and — richest of any candidate — the `edit` tool
   persists a structured `filediff{additions,deletions,patch}`, so lines +/- are stored
-  directly, no diff parsing. The best activity target after the current four.
+  directly, no diff parsing. The best activity target.
 - [ ] **B194 · Antigravity's two readable figures, and the two questions they raise** — M ·
   both — the `agy` parser ships (ADR 0017) reading the transcript only, and three findings from
   the 2026-09-02 corpus sweep are parked here rather than lost. **(a) Observed context
@@ -927,7 +952,7 @@ Deferred cleanups surfaced by the max-effort review of the 0.2 work; no behavior
 they wait behind features but keep the growing metric surface maintainable.
 
 - [ ] **B73 · validator meta** — S · both — embed a `meta{name,title,describe,howToRead}`
-  value in each validator so the eighteen metrics stop repeating the three trivial interface
+  value in each validator so the twenty-one metrics stop repeating the three trivial interface
   methods and the duplicated `Result` header; one source of truth per metric. The long-form
   explain text is deliberately *not* part of this: it lives in the i18n catalog so it can be
   translated, and keeping it there is what let `internal/analyze` stay free of any
@@ -941,19 +966,14 @@ they wait behind features but keep the growing metric surface maintainable.
   rather than `85k`) and moved every percentage onto `humanize.Percent`. v0.13 took
   `dashboard.formatCompactUSD` with `B131`, since the rounding that made it a duplicate was
   also what printed a real cost as `$0`; the survivor is `humanize.USDCompact`. Still out:
-  `humanize.USD` and `USDCompact` disagree about the same amount — `USD` keeps cents below
-  $100 and has no M tier, `USDCompact` keeps them below $1 and has one — so `status` and the
-  dashboard still render one figure two ways, and reconciling them changes shipped output.
+  `humanize.USD` and `humanize.USDCompact` render the same amount differently. Both have K and
+  M tiers. `USD` keeps cents below $100 and starts K at $10,000. `USDCompact` keeps cents only
+  below $1 and starts K at $1,000. `statusline`, `subscription-fit` and plan prices in `reprice`
+  use `USD`. The dashboard cost basis and `digest` use `USDCompact`. `share` uses both.
+  Reconciling the two changes shipped output.
 - [ ] **B77 · readWhenEnough** — S · both — factor the "gate the favorable read behind a
   minimum-sample floor, else neutral" block shared verbatim by session-taxonomy,
   turn-efficiency, and model-right-sizing into one helper beside `readFor`.
-- [ ] **B106 · two files past the size budget outside the analysis packages** — S · both —
-  `internal/i18n/en_explain_work.go` (221) and `internal/cli/analyze.go` (208) each carry more
-  than one responsibility at more than the ~200-line budget. (`internal/plugin/metric_input.go`
-  came off this list in v0.11, split into the envelope and its wire mapping when the capability
-  field landed.) The i18n one is the interesting case rather than the largest: it is a block of
-  prose per metric, so splitting it by metric group is a different judgement from splitting
-  code, and doing it badly makes the catalog harder to translate (`B08`), not easier.
 - [ ] **B117 · `metrics verify` prints a blank confidence label** — S · both — the verify path
   renders a plugin's `Result` without `analyze.Stamp`, so the label the summary leads with is
   empty (`Confidence:  · 3 usage rows · activity coverage 0%`) while the coverage axes beside
@@ -1043,27 +1063,23 @@ file-size norm.
   minimum-volume rules the skill dimension already carries. Verified against Claude Code
   2.1.238.
 
-- [ ] **B186 · one assistant message, two transcripts, two different counts** — M · solo — found
-  by the downward-restatement canary `B116` asked for, on its first run against the maintainer's
-  store. A Claude sub-agent's transcript and its parent session both carry the same assistant
-  `msg_` id, and the two files see different amounts of it: for `msg_011Ce6Ytmoyd4FXNBViS2XzB`
-  the parent holds 4 `tool_use` blocks and the sub-agent file holds 1. The dedupe key is the
-  message id alone, so whichever file the walk reads last wins the restate, and the stored
-  `tool_calls` oscillates between 4 and 1 forever — the canary reports the same 6 rows on every
-  `backfill --full`, unchanged while the store gains new records around them. **Measured: 6 of
-  192,277 records (0.003%), a swing of ~18 tool calls against a window of 216,790**, which is
-  why this is a defect to fix rather than a figure to distrust. The decision is which file is
-  the authority on a message that appears in two: the parent transcript is the authority on the
-  parent's turn and the sub-agent file on its own, so the key probably has to carry the scope it
-  was read in — the same shape the sync path already uses to keep two members' rows apart.
-  Whatever the answer, the canary is the regression test: it must reach zero and stay there.
-  Measured on 2026-09-27 across the maintainer's transcripts: 70 message ids are carried by more
-  than one file, 19 of them with different timestamps (0.5–138 s apart), almost all forked
-  sub-agent transcripts. `B116` made the stored time take the earliest carrier; the assigned
-  activity counts still follow whichever file was read last, and so do a sub-agent aggregate's
-  context columns across its parent transcripts, which is what `restated-down` counts on a full
-  re-read. The same holds for one stored step key, which `steps-changed=2` shows on every full
-  re-read.
+- [ ] **B186 · one assistant message, two transcripts, two different counts** — M · solo — the
+  downward-restatement canary found a Claude assistant message with 4 `tool_use` blocks in the
+  parent transcript and 1 in the sub-agent file. Both files carry the same message id, which
+  alone forms the dedupe key. Before v0.40 the canary flagged 6 of 192,277 records (0.003%) on
+  one store. On 2026-09-27, 70 message ids in that store's transcripts appeared in more than
+  one file. Of those, 19 had different timestamps.
+  Since v0.40, `backfill` rebuilds each turn from disk on `--full` or a new build's first run
+  over a source, provided the run covers every log of that source. The largest count wins
+  regardless of file order. Other runs never lower a count. A repeated `backfill --full` over
+  unchanged transcripts reports no restatement.
+  The key still says nothing about which file supplied a value. A rebuild can lower a row if
+  the complete transcript is gone and only a cut copy remains. A stored step takes its values
+  from the last file read. A row keeps the session id of the first file that carried it.
+  Two names for one turn resolve by sort order, a stable but arbitrary choice. Decide which
+  file is authoritative for a message that appears in both. The key probably needs to include
+  the scope in which the message was read, which would require restating stored rows. The
+  regression test is that the canary stays at zero on repeated full reads.
 
 - [ ] **B185 · give the withdrawn verdicts a line derived from your own history** — L · both —
   v0.24 withdrew the good/bad call from fourteen metrics because their thresholds were numbers
@@ -1117,14 +1133,6 @@ file-size norm.
   apart; what is missing is a second figure that can. Events-per-file beside records-per-file
   would have answered it in one line.
 
-- [ ] **B204 · `codex` writes an ordered step timeline nobody reads** — M · solo — measured
-  2026-09-02: `item_completed` events appear in 984 of 1170 rollout files, up to 98 per file,
-  under the `codex exec` originator that now dominates this corpus. The depth matrix says "no
-  ordered step sequence is read from its logs yet, so the behaviour detectors have nothing to read
-  for it" — that gap is now closable without a new source. Wants a golden fixture and a fuzz seed
-  from a real capture, and a check that the sequence is genuinely ordered rather than emission
-  order.
-
 - [ ] **B205 · retention is reported for `claude-code` only** — S · solo —
   `internal/cli/doctor_store.go` hardcodes it, so the line that tells a reader "35 of those days
   came from transcripts already deleted and exist only here now" is silent about the other five
@@ -1170,6 +1178,117 @@ file-size norm.
   competing-project rule never fires and a project the member's own store abandoned is kept.
   Match `%:agent:%` there, as migration 0006 and the delegation reader already do, with one
   shared definition.
+
+## Pool — from the v0.40 whole-project audit
+
+[CHANGELOG.md](CHANGELOG.md) covers the audit findings fixed in v0.40. They are omitted here.
+The audit deliberately left the thirteen items below open. Each changes a stored key, a wire
+contract or a retention rule, needs a separate decision or lacks the real captures it depends on.
+
+- [ ] **B233 · a forked Codex child rollout is filed under its parent session** — M · solo — a
+  forked child's rollout contains more than one `session_meta` line. The parser keeps the last
+  one and stores the child's records under the parent's session id. This affects session counts
+  and per-session figures. The two sessions' step targets can also collide. On one machine,
+  152 of 4,802 rollouts had this shape on 2026-12-24. The session id is part of the dedupe key.
+  Changing which line wins would insert the same turns again under a new key. Design the
+  restatement first.
+
+- [ ] **B234 · a team server never drops a superseded sub-agent aggregate** — M · team — Claude
+  Code records a sub-agent turn by turn and as a summary row. The local store deletes the
+  summary once it holds the turns. The team server keeps a summary the member pushed earlier,
+  so it can count the same work twice. Only the member's store knows which sub-agents' turns
+  it holds. Sync carries no deletions. Passing that information to the server requires a
+  versioned change to the sync protocol. `B220` covers competing project names on such a row.
+
+- [ ] **B235 · history removed by `clear --older-than` comes back** — S/M · both — `clear`
+  deletes old records without storing a cutoff. Appending to a transcript, upgrading
+  assaio-agent or running `backfill --full` causes the file to be read again and the pruned
+  records to return. A plain `backfill` over unchanged files restores nothing. `clear` explains
+  this. Store a retention cutoff that ingest honours. Define how to lift it and how it relates
+  to `B173`, which asks what to keep and for how long.
+
+- [ ] **B236 · first opens of a brand-new store can collide** — S · both — v0.40 made schema
+  upgrades safe when two processes open the same store. If the file does not yet exist, both
+  processes can try to switch it to WAL journal mode and one can get `SQLITE_BUSY`. A test
+  saw 1 failure in 320 concurrent opens. The existing race test sets the journal mode first.
+  Cover concurrent opens of a missing file and make the initial switch safe.
+
+- [ ] **B237 · editor extension and desktop app starts are left out of a person's session figures** — S/M · both —
+  assaio recognises `cli` as a terminal start and `sdk-py`, `sdk-cli`
+  and `exec` as scripted starts. Session figures exclude other start values and count the
+  exclusions in a caveat. Someone whose sessions all have unrecognised editor or desktop starts
+  sees `—` for those figures. Codex writes `vscode` for its desktop app. The values other tools
+  write are unknown. Capture real starts from each tool and give them a named class. Decide
+  whether that class joins terminal sessions or remains a separate population. The populations
+  stay separate today. See `B35`.
+
+- [ ] **B238 · `export` holds the whole window in memory** — S/M · both — the command reads
+  every record in the window and builds the entire document before writing it. Memory use grows
+  with the window and rises with `--steps`. One 30-day export of a large store peaked near
+  half a gigabyte. The first line is a manifest with counts drawn from the records. To stream
+  the document, get those counts before writing the first line, in the same transaction that
+  reads the rows. Preserve every line, the order and the schema id.
+
+- [ ] **B239 · no scope removes only the pre-v0.12 archive** — S · solo — upgrades from before
+  v0.12 set old Claude Code rows aside in an archive table. No report reads them. They still
+  hold project names, branches and session ids. `doctor` names the archive but can only point
+  to `clear --all`. Reclaiming the space or removing the names costs the entire stored history.
+  Add a scope that deletes just the archive, with the same preview and `--yes` rule as the
+  rest of `clear`.
+
+- [ ] **B240 · a grouped `cache_write` does not say what it covers** — S · both — a `report`
+  row spanning several sources sums cache writes only from sources that record them. Codex and
+  Gemini CLI do not record them. The figure is `null` only if no source in the row records
+  writes, so a partial sum looks complete. `cache_write_tiered` states coverage for the 1-hour
+  tier and `out_reasoning_counted` does the same for reasoning. Give `cache_write` a field or
+  mark showing how much of the row's usage it covers. Append the new column to the CSV.
+
+- [ ] **B241 · earlier double counts survive when the transcript is gone** — S/M · solo —
+  v0.40 stops Claude Code sub-agent summaries from counting alongside their turns and stops
+  counting one context compaction twice. Rereading a transcript corrects the stored rows.
+  If Claude Code has deleted it and the steps proving the overlap are past the step horizon,
+  a sub-agent summary can remain beside its turns. A doubled compaction count also stays on
+  the usage row. Migration 0017 repairs only the step timeline and misses some pairs (`B243`).
+  Determine whether the store alone can prove either double count or whether the affected rows
+  can only be counted and disclosed. Guessing could delete a real record.
+
+- [ ] **B242 · a rebuild can be blocked for the wrong reason or go unnoticed** — M · solo —
+  `backfill` can lower a stored figure only on a rebuild. The run must cover every log the
+  store has read for that source that is still on disk. Otherwise a note names the blocking
+  file. Four cases remain open.
+  A root once read through a symlink blocks later `backfill --full` runs until both spellings
+  appear under `sources`. Compare resolved paths instead of path strings.
+  Only the blocked run prints the note. A scheduled run that discards output loses it. Keep
+  the blocked state so `doctor` can show it. `B219` covers the same gap for restate counts.
+  A Cline task directory that has lost `ui_messages.json` blocks one `--full` run. Neither
+  reason in the note applies. The directory is within the searched roots and can be opened.
+  Give the missing file its own reason.
+  If two backfills overlap and one is killed partway through, what the store records as read
+  is unsettled. Decide whether backfills may overlap.
+
+- [ ] **B243 · some doubled compaction steps go undetected** — S/M · solo — migration 0017
+  removes a Claude Code compaction step that directly follows another in the same session.
+  A resumed session can put the markers in different sessions or leave another step between
+  them. Both steps then remain until they pass the step horizon. This affected 13 of 1,140
+  compaction steps on one store. A second case would arise if two files carried the same turn
+  with one marker in each file. The usage row would count one compaction and the timeline two.
+  There is no evidence that Claude Code writes this arrangement. Doubled steps affect figures
+  such as `recovery`. Have the parser report which summary it paired with which boundary so
+  the store can remove the exact step without inferring the pair from step order.
+
+- [ ] **B244 · the first backfill after an upgrade holds every changed step in memory** — S · solo —
+  `backfill` keeps each changed step's earlier values until the run ends to count
+  `steps-changed=`. Once per upgrade that restates steps, this can cover most of the stored
+  timeline. On one corpus, memory peaked at 338 MB against about 100 MB for an ordinary run.
+  Memory use grows with the retained timeline. `trace.horizon_days: 0` keeps every step, so
+  there is no bound. Keep a hash of each step's earlier values in their place and preserve
+  the count.
+
+- [ ] **B245 · `subscription-fit` prints a small real ratio as "0.0x"** — S · solo —
+  `usage / plan price` prints with one decimal place below 10. A positive ratio under 0.05
+  reads "0.0x", implying no usage. `humanize.USD` already prints a positive amount below half
+  a cent as "<0.01". Use the same rule for small positive ratios everywhere the figure appears.
+  The `share` card quotes the published string.
 
 ## Refusals (will not build, regardless of demand)
 

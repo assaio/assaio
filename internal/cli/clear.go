@@ -3,6 +3,8 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -21,18 +23,30 @@ func newClearCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "clear",
 		Short: "Delete stored usage data (all, older-than, or per-tool)",
-		Long: `Delete stored usage records. Session labels are never touched by --all, --older-than or
---tool: they are the one thing in the store no re-import can rebuild, since a person typed
-them. Delete them deliberately with --labels, which follows the same scope as the deletion
-it accompanies -- and only ever takes the label of a session the clear removes entirely.
+		Long: `Delete stored usage records. People enter session labels by hand, so no re-import can rebuild
+them. --all, --older-than and --tool keep labels unless you also pass --labels. Alone or with
+--all, it deletes every label, even if the session has no usage records left. If you use it
+with --older-than or --tool, only the labels of sessions removed entirely are deleted.
 
-A clear that is not time-scoped also forgets it ever read the inputs, so the next backfill
-rebuilds what it deleted. --older-than keeps that memory on purpose: pruning history is a
-request to forget records, not to re-import them.
+assaio remembers which transcripts it has read. Without --older-than, clearing usage also
+resets this history for every tool with --all or just the selected tool with --tool. The next
+backfill rereads the affected transcripts still on disk. Records cannot return if the AI tool
+has deleted their transcripts. --labels alone clears only labels and keeps the read history.
+--older-than keeps that history even with --tool. A plain backfill then skips files it has
+already read. Backfill rereads a file when data is appended to it, after an assaio-agent
+upgrade or with 'backfill --full'. Deleted records still in the file then return.
 
---all also forgets every repository the store has seen and draws a new salt for their keys, so
-no repository name or keyed hash of a directory path remains. --older-than and --tool keep them,
-so each repository keeps the number it is shown with.`,
+--all also deletes the repository list, replaces the salt used to key repository paths and
+clears each source's run history. It deletes rows archived during an upgrade from a version
+before v0.12. It rewrites the store file so no repository name or keyed hash of a directory
+path remains. --older-than, --tool and --labels keep the repositories, their displayed numbers,
+the run history and the archived rows. Deleted data stays in the file's free pages until
+'assaio-agent compact' rewrites it.
+
+Clearing usage records also deletes the previous digest comparison. The next digest reports
+a first run.
+
+Without --yes, clear fails and deletes nothing. It previews deletions only if the store exists.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runClear(cmd, clearRequest{all: all, yes: yes, labels: labels, olderThan: olderThan, tool: tool})
@@ -56,6 +70,8 @@ type clearRequest struct {
 // only annotations.
 func (r clearRequest) targetsUsage() bool { return r.all || r.olderThan != "" || r.tool != "" }
 
+var errClearUnconfirmed = errors.New("refusing to delete without --yes")
+
 func runClear(cmd *cobra.Command, req clearRequest) error {
 	if !req.targetsUsage() && !req.labels {
 		return errors.New("specify --all, --older-than, --tool, or --labels")
@@ -66,9 +82,6 @@ func runClear(cmd *cobra.Command, req clearRequest) error {
 	if req.tool != "" && !validClearTool(req.tool) {
 		return fmt.Errorf("unknown tool %q (want %s)", req.tool, clearToolChoices())
 	}
-	if !req.yes {
-		return errors.New("refusing to delete without --yes")
-	}
 	before, err := clearCutoff(req.olderThan)
 	if err != nil {
 		return err
@@ -76,6 +89,9 @@ func runClear(cmd *cobra.Command, req clearRequest) error {
 	dbPath, err := paths.DBPath()
 	if err != nil {
 		return err
+	}
+	if _, statErr := os.Stat(dbPath); !req.yes && errors.Is(statErr, fs.ErrNotExist) {
+		return errClearUnconfirmed
 	}
 	if err := ensureParent(dbPath); err != nil {
 		return err
@@ -85,35 +101,68 @@ func runClear(cmd *cobra.Command, req clearRequest) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
-	// Named before anything is deleted, because this command has no --db and cannot be
-	// pointed anywhere else: whoever believed they were clearing a copy has exactly one
-	// chance to see which file this is, and the deletion is not reversible.
-	if n, countErr := st.Count(cmd.Context()); countErr == nil {
-		cmd.Printf("clearing %s (%s records)\n", dbPath, humanize.Int(n))
-	} else {
-		cmd.Printf("clearing %s\n", dbPath)
-	}
-	printLabelWarning(cmd, st, req)
-	// Labels first: their scope is read from the usage records the clear is about to
-	// remove, so asking afterwards would find nothing to scope by.
-	if err := clearLabels(cmd, st, req, before); err != nil {
+	if err := announceClear(cmd, st, req, dbPath, before); err != nil {
 		return err
 	}
-	if req.targetsUsage() {
-		n, err := st.Clear(cmd.Context(), before, req.tool)
-		if err != nil {
-			return err
+	if !req.yes {
+		return errClearUnconfirmed
+	}
+	deleted, err := deleteInScope(cmd, st, req, before)
+	if err != nil {
+		return err
+	}
+	return releaseDeleted(cmd, st, req, dbPath, deleted)
+}
+
+// releaseDeleted deals with what a deletion leaves in the file: the rows are gone from every
+// table, but their bytes stay readable in the file, in freed pages or in the unused part of a
+// page still in use. --all is an erasure, so it rewrites the file, which costs nothing once the
+// store is empty. Any other scope that deleted something says so and names what removes it,
+// because rewriting a store that still holds history is a cost nobody asked for. The size is
+// added when whole pages came free; a small deletion frees none and leaves its bytes all the same.
+func releaseDeleted(cmd *cobra.Command, st *store.Store, req clearRequest, dbPath string, deleted bool) error {
+	if req.all {
+		if err := st.Vacuum(cmd.Context()); err != nil {
+			return fmt.Errorf("the records are deleted, but their bytes stay in %s until 'assaio-agent compact' succeeds: %w", dbPath, err)
 		}
-		cmd.Printf("deleted %d record(s)\n", n)
-		cmd.Println(reimportNote(before.IsZero()))
+		return nil
 	}
-	// Deleting rows frees pages inside the file without shrinking it, so someone who ran
-	// clear to get disk space back has to be told it is not back yet.
+	if !deleted {
+		return nil
+	}
+	held := ""
 	if size, sizeErr := st.Size(cmd.Context()); sizeErr == nil && size.Reclaimable > 0 {
-		cmd.Printf("%s still held by the store — run 'assaio-agent compact' to reclaim it\n",
-			humanize.Bytes(size.Reclaimable))
+		held = " (" + humanize.Bytes(size.Reclaimable) + " in unused pages across the whole file)"
 	}
+	notef(cmd, "the deleted data is still in the store file%s — 'assaio-agent compact' rewrites the file without it\n", held)
 	return nil
+}
+
+// deleteInScope removes what req selects, says what went, and reports whether anything did.
+// --labels alone never reaches ClearScoped, where a scope with no time and no tool means every
+// record.
+func deleteInScope(cmd *cobra.Command, st *store.Store, req clearRequest, before time.Time) (deleted bool, err error) {
+	if !req.targetsUsage() {
+		n, err := st.DeleteLabels(cmd.Context())
+		if err != nil {
+			return false, err
+		}
+		outf(cmd, "deleted %d session label(s)\n", n)
+		return n > 0, nil
+	}
+	done, err := st.ClearScoped(cmd.Context(), store.ClearScope{Before: before, Tool: req.tool, Labels: req.labels})
+	if err != nil {
+		return false, err
+	}
+	if req.labels {
+		outf(cmd, "deleted %d session label(s)\n", done.Labels)
+	}
+	outf(cmd, "deleted %d record(s)\n", done.Records)
+	if done.Archived > 0 {
+		outf(cmd, "deleted %d archived pre-0.12 record(s); nothing can rebuild them\n", done.Archived)
+	}
+	noteln(cmd, reimportNote(before.IsZero()))
+	return done.Records+done.Labels+done.Archived > 0, nil
 }
 
 // validClearTool reports whether tool is a stored tool name clear can target: a built-in
@@ -133,62 +182,10 @@ func clearToolChoices() string {
 	return strings.Join(append(parser.Tools(), parser.PluginPrefix+"<name>"), "|")
 }
 
-// reimportNote says whether a plain re-import brings the deleted records back. A clear
-// that dropped the ingest watermarks re-reads on the next backfill; a time-scoped one kept
-// them on purpose, and only --full reaches past them.
-func reimportNote(forgotInputs bool) string {
-	if forgotInputs {
-		return "the next 'assaio-agent backfill' re-reads those inputs from scratch"
-	}
-	return "pruned history is not re-imported by a plain 'assaio-agent backfill' -- use --full if you meant to rebuild it"
-}
-
 // clearCutoff resolves --older-than to a cutoff time, or the zero time when unset.
 func clearCutoff(olderThan string) (time.Time, error) {
 	if olderThan == "" {
 		return time.Time{}, nil
 	}
 	return parseSinceAt(olderThan, time.Now())
-}
-
-// printLabelWarning names what --labels is about to take. A notice, not consent -- `--yes` is
-// already required -- whose value is that the count appears before the deletion: unscoped
-// --labels is a bare DELETE, and no re-import rebuilds a label a person typed.
-func printLabelWarning(cmd *cobra.Command, st *store.Store, req clearRequest) {
-	if !req.labels {
-		return
-	}
-	n, err := st.LabelCount(cmd.Context())
-	if err != nil {
-		cmd.Println("could not count the session labels this will delete; they are unrecoverable either way")
-		return
-	}
-	if n == 0 {
-		return
-	}
-	if !req.targetsUsage() {
-		cmd.Printf("--labels with no other scope: deleting all %s session label(s); no re-import can rebuild them\n", humanize.Int(n))
-		return
-	}
-	cmd.Printf("--labels: up to %s session label(s) in scope; no re-import can rebuild them\n", humanize.Int(n))
-}
-
-// clearLabels deletes the annotations when --labels was passed, and otherwise says how many
-// survived. Saying so is the point: they are unrecoverable, so a person who cleared the
-// store needs to know they are still there rather than discovering it later.
-func clearLabels(cmd *cobra.Command, st *store.Store, req clearRequest, before time.Time) error {
-	if req.labels {
-		n, err := st.DeleteLabels(cmd.Context(), before, req.tool)
-		if err != nil {
-			return err
-		}
-		cmd.Printf("deleted %d session label(s)\n", n)
-		return nil
-	}
-	n, err := st.LabelCount(cmd.Context())
-	if err != nil || n == 0 {
-		return err
-	}
-	cmd.Printf("kept %d session label(s) -- no re-import can rebuild them; use --labels to delete them too\n", n)
-	return nil
 }

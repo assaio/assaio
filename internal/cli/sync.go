@@ -42,7 +42,7 @@ the member label is keyed locally and the branch never leaves this machine.
 				if err != nil {
 					return err
 				}
-				cmd.Println(digest)
+				outln(cmd, digest)
 				return nil
 			}
 			return runSync(cmd, &serverURL, &token, &member, &since)
@@ -103,7 +103,7 @@ func runSync(cmd *cobra.Command, serverURL, token, member, since *string) error 
 	if err != nil {
 		return err
 	}
-	cmd.Printf("synced as %s: sent %d, server inserted %d (of %d received)\n",
+	outf(cmd, "synced as %s: sent %d, server inserted %d (of %d received)\n",
 		memberID, len(recs), result.Inserted, result.Received)
 	return nil
 }

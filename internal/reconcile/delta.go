@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -56,16 +57,25 @@ var refusals = []string{
 	"Whether the price table is right. This checks where the totals land, not what a token should have cost.",
 }
 
+// ErrNoCommonDate is a comparison with no date on both sides.
+var ErrNoCommonDate = errors.New("no readable export row or local usage falls within both date ranges, so there is nothing to compare")
+
 // Reconcile compares an export against the local estimate over the window [start, end].
 // Scope is resolved first and every figure after it is restricted to the overlap.
 func Reconcile(exp *Export, rows []report.Row, start, end time.Time) (*Result, error) {
-	if exp.Currency != "" && exp.Currency != "USD" {
-		return nil, fmt.Errorf("export is in %s; assaio prices in USD and will not invent a conversion rate", exp.Currency)
+	currency, err := onlyUSD(exp.currencyNames())
+	if err != nil {
+		return nil, err
 	}
 	scope := buildScope(exp, estimateDays(rows), start, end)
+	if scope.OverlapDays == 0 {
+		// Two empty sides are equal by construction, and saying so would read as agreement.
+		return nil, fmt.Errorf("readable export rows span %s to %s, --since window %s to %s: %w",
+			scope.ExportFirst, scope.ExportLast, scope.WindowFirst, scope.WindowLast, ErrNoCommonDate)
+	}
 	est := buildEstimate(rows, &scope)
 	res := &Result{
-		Source: exp.Source, Binding: exp.Binding, Currency: exp.Currency,
+		Source: exp.Source, Binding: exp.Binding, Currency: currency,
 		Rows: exp.Total, Skipped: exp.Skipped,
 		Scope: scope, Estimate: est,
 		ExportCost: exp.Cost(scope.overlap),
@@ -81,6 +91,18 @@ func Reconcile(exp *Export, rows []report.Row, start, end time.Time) (*Result, e
 	}
 	res.Unexplained = res.Delta - named
 	return res, nil
+}
+
+// onlyUSD returns the currency a comparison may be stated in, "" when the export names none.
+// One foreign currency among several is refused like a wholly foreign export: the rows are
+// summed, and amounts in two currencies have no sum.
+func onlyUSD(stated []string) (string, error) {
+	for _, c := range stated {
+		if c != "USD" {
+			return "", fmt.Errorf("export is in %s; assaio prices in USD and will not invent a conversion rate", strings.Join(stated, ", "))
+		}
+	}
+	return strings.Join(stated, ""), nil
 }
 
 // explain names the parts of the delta that have evidence behind them. A cause with no
@@ -136,7 +158,7 @@ func importLimits(exp *Export) []string {
 	if exp.Skipped > 0 {
 		out = append(out, fmt.Sprintf("%d of %d export rows could not be read and were skipped, so the vendor total below is short by whatever they held.", exp.Skipped, exp.Total))
 	}
-	if exp.Currency == "" {
+	if len(exp.Currencies) == 0 {
 		out = append(out, "The export states no currency. It is read as USD; if it is not, every figure here is wrong by the exchange rate.")
 	}
 	if exp.Binding.Tokens == "" {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -238,5 +239,45 @@ func TestSessionsExcludeSessionGrainRowsFromPerTurnFigures(t *testing.T) {
 	}
 	if diff := got.ActiveMinutes - 10; diff < -1e-3 || diff > 1e-3 {
 		t.Errorf("ActiveMinutes = %v, want ~10: only the gap between the two real turns", got.ActiveMinutes)
+	}
+}
+
+// TestSessionsCarryTheOneEntrypointTheirRowsAgreeOn: a session its rows disagree about is marked,
+// never assigned the name that happens to sort last; a row naming none disagrees with nothing.
+func TestSessionsCarryTheOneEntrypointTheirRowsAgreeOn(t *testing.T) {
+	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		rows  []string
+		want  string
+		mixed bool
+	}{
+		{"every row agrees", []string{"cli", "cli"}, "cli", false},
+		{"an unnamed row follows the session", []string{"", "cli", ""}, "cli", false},
+		{"no row names one", []string{"", ""}, "", false},
+		{"two names", []string{"cli", "sdk-py"}, "", true},
+		{"two names and an unnamed row", []string{"sdk-cli", "", "cli"}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newStore(t)
+			ctx := context.Background()
+			recs := make([]usage.Record, 0, len(tc.rows))
+			for i, entrypoint := range tc.rows {
+				recs = append(recs, usage.Record{
+					Tool: "claude-code", SessionID: "s1", Timestamp: base.Add(time.Duration(i) * time.Minute), Model: "m",
+					InputTokens: 1, DedupeKey: strconv.Itoa(i), Granularity: "turn", Entrypoint: entrypoint,
+				})
+			}
+			if _, err := s.Insert(ctx, recs); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := s.Sessions(ctx, base.Add(-time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != 1 || rows[0].Entrypoint != tc.want || rows[0].MixedEntrypoints != tc.mixed {
+				t.Fatalf("Sessions = %+v, want Entrypoint=%q MixedEntrypoints=%v", rows, tc.want, tc.mixed)
+			}
+		})
 	}
 }

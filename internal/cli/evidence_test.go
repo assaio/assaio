@@ -28,7 +28,9 @@ func TestEvidenceRendersMatchedAmbiguousAndUnmatched(t *testing.T) {
 	textOutput := runEvidenceCommand(t, repo, "text")
 	for _, want := range []string{
 		"candidate coverage: 67% (2/3)", "resolved coverage: 33% (1/3)",
-		"outcomes: matched 1 · ambiguous 1 · unmatched 1",
+		"sessions: matched 1 · ambiguous 1 · unmatched 1", "layer: output",
+		"configured identity (git-config-user-email): applied",
+		"session starts: 0 terminal · 0 scripted or SDK · 0 unrecognized · 0 mixed (multiple starts) · 3 with no start this build could read",
 		"confidence=medium", "confidence=insufficient",
 		"competing-following-commit-candidates", "no-candidate-window-still-open",
 		"source=git", "provenance=parsed", "privacy=local-only",
@@ -160,4 +162,34 @@ func evidenceSessionRecords(project, key string, now time.Time, suffix string) [
 		}
 	}
 	return records
+}
+
+// TestEvidenceStatesHowItsSessionsWereStarted: a scripted session can commit, so it stays in the
+// population and the split says it is there.
+func TestEvidenceStatesHowItsSessionsWereStarted(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	repo, now := evidenceRepo(t)
+	dbPath := evidenceDBPath(t)
+	key := repoKeyIn(t, dbPath, repo)
+	var records []usage.Record
+	for i, starts := range [][2]string{{"cli", "cli"}, {"cli", ""}, {"sdk-py", "sdk-py"}, {"vscode", "vscode"}, {"cli", "exec"}, {"", ""}} {
+		// evidenceSessionRecords puts one session's two turns side by side.
+		pair := evidenceSessionRecords(filepath.Base(repo), key, now, "-"+string(rune('a'+i)))[:2]
+		pair[0].Entrypoint, pair[1].Entrypoint = starts[0], starts[1]
+		records = append(records, pair...)
+	}
+	seedStoreAt(t, dbPath, records)
+
+	var doc attribution.Document
+	if err := json.Unmarshal([]byte(runEvidenceCommand(t, repo, "json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := attribution.StartClasses{Terminal: 2, Scripted: 1, Unrecognized: 1, Mixed: 1, Startless: 1}
+	if doc.Summary.StartClasses != want || doc.Summary.Population != 6 {
+		t.Fatalf("start classes = %+v over %d, want %+v over 6", doc.Summary.StartClasses, doc.Summary.Population, want)
+	}
 }

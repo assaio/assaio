@@ -5,6 +5,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/assaio/assaio/internal/humanize"
 )
 
 // RenderText writes the human projection of the same document JSON exposes.
@@ -22,13 +24,18 @@ func RenderText(w io.Writer, doc *Document) error {
 		doc.Summary.Population, doc.OtherProjects, doc.ProjectUnknown, doc.IdentityUnresolved); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w,
-		"  candidate coverage: %.0f%% (%d/%d) · resolved coverage: %.0f%% (%d/%d)\n",
-		doc.Summary.CandidateCoverage*100, doc.Summary.CandidateCovered, doc.Summary.Population,
-		doc.Summary.ResolvedCoverage*100, doc.Summary.Matched, doc.Summary.Population); err != nil {
+	if err := renderStartClasses(w, &doc.Summary.StartClasses); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  outcomes: matched %d · ambiguous %d · unmatched %d",
+	population := int64(doc.Summary.Population)
+	if _, err := fmt.Fprintf(w,
+		"  candidate coverage: %s (%d/%d) · resolved coverage: %s (%d/%d) · layer: %s\n",
+		humanize.PercentOrDash(int64(doc.Summary.CandidateCovered), population, 0), doc.Summary.CandidateCovered, doc.Summary.Population,
+		humanize.PercentOrDash(int64(doc.Summary.Matched), population, 0), doc.Summary.Matched, doc.Summary.Population,
+		doc.Summary.Layer); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "  sessions: matched %d · ambiguous %d · unmatched %d",
 		doc.Summary.Matched, doc.Summary.Ambiguous, doc.Summary.Unmatched); err != nil {
 		return err
 	}
@@ -43,7 +50,10 @@ func RenderText(w io.Writer, doc *Document) error {
 	if err := renderForge(w, &doc.Forge); err != nil {
 		return err
 	}
-	if err := renderChanges(w, doc.Changes, doc.Since); err != nil {
+	if err := renderConfiguredIdentity(w, &doc.ConfiguredIdentity); err != nil {
+		return err
+	}
+	if err := renderChanges(w, doc.Changes, doc.Since, doc.ConfiguredIdentity.Basis); err != nil {
 		return err
 	}
 
@@ -111,8 +121,8 @@ func renderCandidate(w io.Writer, label string, candidate *Candidate, withChange
 		judged += " (written; committed " + candidate.OccurredAt.Format(time.RFC3339) + ")"
 	}
 	_, err := fmt.Fprintf(w,
-		"    %s %s · %s · %s · source=%s time=%s provenance=%s privacy=%s · files=%s%s\n",
-		label, shortID(candidate.CommitID), judged, relation,
+		"    %s %s · %s · %s%s · source=%s time=%s provenance=%s privacy=%s · files=%s%s\n",
+		label, shortID(candidate.CommitID), judged, relation, identityNote(candidate),
 		candidate.Source.Name, candidate.TimeSource, candidate.Provenance, candidate.Privacy,
 		fileCategories(candidate), changeLinks(candidate, withChanges))
 	return err
@@ -144,22 +154,4 @@ func fileCategories(candidate *Candidate) string {
 		}
 	}
 	return strings.Join(parts, ",")
-}
-
-// renderForge states what forge detection saw, always -- a reader has to be able to tell "no
-// forge commit" from "a forge this build does not recognise" -- and, when it recognised anything,
-// what coverage means on such history.
-func renderForge(w io.Writer, f *Forge) error {
-	if !f.Recognised() {
-		_, err := fmt.Fprintf(w,
-			"  forge (%s only): none recognised; merges by other forges are judged as local commits\n", f.Detection)
-		return err
-	}
-	if _, err := fmt.Fprintf(w,
-		"  forge (%s only): %d landed · %d rebased · %d merge commit(s) excluded · %d session(s) unmatched with a later landing beyond their following window\n",
-		f.Detection, f.LandedCommits, f.RebasedCommits, f.MergeCommits, f.LaterLanding); err != nil {
-		return err
-	}
-	_, err := fmt.Fprintln(w, "  On forge-merged history, coverage measures what commit timing can link, not what shipped.")
-	return err
 }

@@ -19,12 +19,12 @@ type trendQty struct {
 }
 
 var (
-	// linesTrend is published under one label by adoption and throughput, so the same signal
-	// reads the same way in both.
 	linesTrend = trendQty{
 		label: "week-over-week AI lines", unit: "lines", signal: parser.SignalLinesAdded,
 		of: func(r *store.UsageRow) int64 { return r.LinesAdded }, count: humanize.Int,
 	}
+	// tokensTrend is published under one label by adoption and burn-anomaly, so the same signal
+	// reads the same way in both (readTokensTrend).
 	tokensTrend = trendQty{
 		label: "week-over-week tokens", unit: "tokens", signal: parser.SignalTokensTotal,
 		of: rowTokens, count: humanize.Count,

@@ -12,6 +12,7 @@
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 }
 *,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scrollbar-color:var(--faint) transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.6 var(--mono);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -39,6 +40,9 @@ aside{display:grid;gap:1.4rem;align-content:start}
 .seg button{flex:1;appearance:none;background:none;border:0;border-right:1px solid var(--rule);
   color:var(--dim);font:inherit;font-size:.7rem;padding:.45rem .2rem;cursor:pointer;transition:.18s}
 .seg button:last-child{border-right:0}
+/* the group clips an outer ring, and the pressed fill is the ring's own colour */
+.seg button:focus-visible{outline-offset:-3px}
+.seg button[aria-pressed="true"]:focus-visible{outline-color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--teal-lift);color:var(--ink)}
 .seg button:hover:not([aria-pressed="true"]){color:var(--fg);background:var(--rule-soft)}
 .btn{display:flex;align-items:center;gap:.55rem;width:100%;appearance:none;border:1px solid var(--rule);
@@ -57,6 +61,7 @@ pre{margin:0;overflow-x:auto;background:var(--rule-soft);border:1px solid var(--
   padding:1rem;font-size:.72rem;line-height:1.5;color:var(--fg)}
 .fine{font-size:.68rem;line-height:1.65;color:var(--faint);max-width:32rem}
 .fine li{margin-bottom:.3rem}
+.fine code{font:inherit;color:var(--dim)}
 .say{font-size:.7rem;color:var(--teal-lift);min-height:1.2em}
 </style>
 </head>
@@ -76,7 +81,7 @@ pre{margin:0;overflow-x:auto;background:var(--rule-soft);border:1px solid var(--
       <div id="textOut" hidden style="width:100%"><pre id="textPre"></pre></div>
       <p class="hint" id="hint">1080 × 1080 · MP4 · loops</p>
     </div>
-    <ul class="fine">{{range .Fine}}<li>{{.}}</li>{{end}}</ul>
+    <ul class="fine">{{range .Fine}}<li>{{prose .}}</li>{{end}}</ul>
   </div>
 
   <aside>
@@ -84,9 +89,9 @@ pre{margin:0;overflow-x:auto;background:var(--rule-soft);border:1px solid var(--
       <div class="h">Format</div>
       <div class="seg" id="fmt">
         <button type="button" data-fmt="square" aria-pressed="true">reel 1:1</button>
-        <button type="button" data-fmt="tall">reel 9:16</button>
-        <button type="button" data-fmt="poster">poster</button>
-        <button type="button" data-fmt="text">text</button>
+        <button type="button" data-fmt="tall" aria-pressed="false">reel 9:16</button>
+        <button type="button" data-fmt="poster" aria-pressed="false">poster</button>
+        <button type="button" data-fmt="text" aria-pressed="false">text</button>
       </div>
     </div>
     <div>
@@ -188,6 +193,18 @@ function fitText(t, maxw, maxLines, from, to, weight) {
   return { size: to, lines: breakLines(t, maxw).slice(0, maxLines) };
 }
 
+// drawLimit sets the limit line from base down, in two rows where they hold it and in three tighter
+// ones where they do not. fitText drops what does not fit, and a dropped limit is a missing one.
+function drawLimit(base, from, to, lead) {
+  let f = fitText(A.Limit, u(COLW), 2, from, to, 400);
+  if (f.lines.join(' ') !== A.Limit) {
+    f = fitText(A.Limit, u(COLW), 3, to, to, 400);
+    base -= 4; lead = to + 2;
+  }
+  x.fillStyle = A.Limit.startsWith('SAMPLE') ? AMBER : FAINT;
+  f.lines.forEach((l, i) => x.fillText(l, u(M), u(base + i * lead)));
+}
+
 function drawFit(f, px, py, col, lead) {
   x.fillStyle = col;
   font(f.size, f.weight || 600);
@@ -234,9 +251,7 @@ function chrome(top) {
   at(A.Hashtag, 1080 - M, DH() - 84, FAINT, 22, 500, 'right');
   // The limit line is on the artwork, not on the page: the PNG and the MP4 are what leave
   // the machine, and a figure whose limits stayed behind travels as an unqualified fact.
-  const lim = fitText(A.Limit, u(COLW), 2, 19, 14, 400);
-  x.fillStyle = A.Limit.startsWith('SAMPLE') ? AMBER : FAINT;
-  lim.lines.forEach((l, i) => x.fillText(l, u(M), u(DH() - 50 + i * 22)));
+  drawLimit(DH() - 50, 19, 14, 22);
 }
 
 const band = () => [170, DH() - 186];
@@ -357,7 +372,7 @@ function rayGeom(cyp, r0, r1) {
 }
 
 function scRays(pRaw) {
-  const p = q(pRaw); bg(); chrome(A.Rays.Total + ' sessions');
+  const p = q(pRaw); bg(); chrome(A.Rays.Total ? A.Rays.Total + ' ' + A.Rays.Noun : 'no session in scope');
   const note = fitText(A.Rays.Note, u(COLW), 2, ts(27), ts(20), 400);
   const [t, b] = band();
   const dia = Math.min(COLW, (b - t) - note.lines.length * note.size * 1.4 - ts(70));
@@ -403,9 +418,9 @@ function scProfile(pRaw) {
             const py = y + i * rowH;
             x.save(); x.globalAlpha = a;
             const col = ax.Reserve ? AMBER : FG;
-            font(ts(25) * k, 400); const avw = mw(ax.Value);
+            font(25 * k, 400); const avw = mw(ax.Value);
             atFit(ax.Left + ' — ' + ax.Right, M, py + ts(28) * k, COLW - avw - ts(30) * k, col, ts(29) * k, 600);
-            at(ax.Value, 1080 - M, py + ts(28) * k, ax.Reserve ? AMBER : DIM, ts(25) * k, 400, 'right');
+            at(ax.Value, 1080 - M, py + ts(28) * k, ax.Reserve ? AMBER : DIM, 25 * k, 400, 'right');
             x.fillStyle = 'rgba(237,231,220,.16)';
             x.fillRect(u(M), u(py + ts(50) * k), u(COLW), u(ts(9) * k));
             x.fillStyle = ax.Reserve ? AMBER : '#3E8B79';
@@ -432,20 +447,21 @@ function scProfile(pRaw) {
 function scLedger(pRaw) {
   const p = q(pRaw); bg(); chrome('what came out');
   const stats = A.Ledger.slice(0, 3);
-  const rowH = ts(190);
   const [t, b] = band();
-  column([
-    { h: stats.length * rowH, draw: y => {
-        stats.forEach((s, i) => {
-          const a = ease((p - i * .1) / .45); if (a <= 0) return;
-          x.save(); x.globalAlpha = a;
-          at(s.Value, M, y + i * rowH + ts(86), i === 1 ? '#4F9E8B' : FG, ts(104), 600);
-          at(s.Label, M, y + i * rowH + ts(126), DIM, ts(28), 400);
-          if (s.Note) atFit(s.Note, M, y + i * rowH + ts(158), COLW, FAINT, ts(21), 400);
-          x.restore();
-        });
-      } },
-  ], 0, t, b);
+  fitColumn(k => stats.map((s, i) => {
+    const note = fitText(s.Note || '', u(COLW), 3, ts(26) * k, ts(20) * k, 400);
+    return {
+      h: ts(136) * k + note.lines.length * note.size * 1.35,
+      draw: y => {
+        const a = ease((p - i * .1) / .45); if (a <= 0) return;
+        x.save(); x.globalAlpha = a;
+        at(s.Value, M, y + ts(86) * k, i === 1 ? '#4F9E8B' : FG, ts(104) * k, 600);
+        at(s.Label, M, y + ts(126) * k, DIM, ts(28) * k, 400);
+        drawFit({ ...note, weight: 400 }, M, y + ts(136) * k + note.size, FAINT, note.size * 1.35);
+        x.restore();
+      },
+    };
+  }), ts(46), t, b);
 }
 
 // scTrend is the week-over-week movement, each move on its own line under its own layer. It is not
@@ -583,9 +599,7 @@ function scPoster() {
   at(A.Install + ' && ' + A.ShareCmd, M, DH() - 94, DIM, 21, 400);
   at('assaio.dev', M, DH() - 62, FAINT, 21, 400);
   at(A.Hashtag, 1080 - M, DH() - 62, '#4F9E8B', 30, 600, 'right');
-  const plim = fitText(A.Limit, u(COLW), 1, 18, 13, 400);
-  x.fillStyle = A.Limit.startsWith('SAMPLE') ? AMBER : FAINT;
-  x.fillText(plim.lines[0], u(M), u(DH() - 32));
+  drawLimit(DH() - 38, 16, 12, 18);
 }
 
 // ── the loop ─────────────────────────────────────────────────────────────────

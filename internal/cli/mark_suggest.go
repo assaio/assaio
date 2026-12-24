@@ -60,7 +60,7 @@ func runMarkSuggest(cmd *cobra.Command, st *store.Store, since string, accept bo
 		return err
 	}
 	if len(sessions) == 0 {
-		cmd.Println(emptyStoreHint(cmd, "No sessions in this window."))
+		noteln(cmd, emptyStoreHint(cmd, "No sessions in this window."))
 		return nil
 	}
 	signals, err := st.SessionSignals(cmd.Context(), start)
@@ -145,7 +145,7 @@ func unlabeledAxes(derived []label.Suggestion, s *store.SessionRow) []label.Sugg
 // carries so an outcome set by hand survives a task derived later.
 func applySuggestions(cmd *cobra.Command, st *store.Store, found []suggestion) error {
 	if len(found) == 0 {
-		cmd.Println("Nothing to accept: no session in this window derives a label it does not already carry.")
+		noteln(cmd, "Nothing to accept: no session in this window derives a label it does not already carry.")
 		return nil
 	}
 	for _, f := range found {
@@ -168,7 +168,7 @@ func applySuggestions(cmd *cobra.Command, st *store.Store, found []suggestion) e
 			return err
 		}
 	}
-	cmd.Printf("accepted %d suggestion(s)\n", len(found))
-	cmd.Println("Review them with 'mark --list'; change any with 'mark <id> --task …'.")
+	outf(cmd, "accepted %d suggestion(s)\n", len(found))
+	noteln(cmd, "Review them with 'mark --list'; change any with 'mark <id> --task …'.")
 	return nil
 }

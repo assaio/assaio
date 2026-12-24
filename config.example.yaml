@@ -40,7 +40,10 @@ trace:
 # Override with ASSAIO_SOURCES_CLAUDE etc. — one root per env var (not comma-split);
 # use the YAML list form for more than one root.
 # sources:
-#   claude: []          # default: ~/.claude/projects
+#   claude: []          # default: $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects
+#                       # A non-empty list replaces the default. If you use several
+#                       # Claude Code config directories, list every projects root here,
+#                       # including the default.
 #   codex: []           # default: ~/.codex/sessions, ~/.codex/archived_sessions
 #   gemini: []          # default: ~/.gemini
 #   cline: []           # default: VS Code global storage, and ~/.cline/data
@@ -76,59 +79,69 @@ trace:
 #                              # rather than handed an empty array. Valid names: usage, sessions,
 #                              # trace, attribution, turn-sizing, cache-misses, prices.
 
-# Out-of-tree exec rule plugins: your own CI gate, in any language — see
-# docs/extending/rule-plugin.md. Same entry shape as plugins:. Only
-# `check` runs them: each reads this window's validator verdicts (exactly what
-# `analyze --format json` prints — no usage rows) and emits alerts with a severity of
-# info, warn, or error. An error alert makes `check` exit non-zero, and so does a rule
-# that could not be evaluated -- a gate that did not run is not a gate that passed.
+# Out-of-tree exec rule plugins let you write your own CI gate in any language. See
+# docs/extending/rule-plugin.md. Entries have the same shape as plugins:. Only `check` runs
+# rules. Each reads this window's validator verdicts from `analyze --format json` without
+# the ranked bar lists or the field that describes how they are pseudonymized. Rules receive
+# no usage rows. Each rule emits alerts with a severity of info, warn, or error. `check` exits
+# non-zero if a rule raises an error alert or could not be evaluated.
 # rules:
 #   - name: budget-drift      # [a-z0-9-]+; stamped on every alert the plugin raises
 #     command: /path/to/assaio-rule-budget
 #     timeout: 15s            # optional, default 60s
 
-# Privacy settings for shareable exports (today: `assaio-agent dashboard` and the team
-# server's served dashboard both read this). The interactive CLI tables
-# (status/report/effectiveness) always show real *project* names regardless of this setting.
-# Member names are stricter and not governed by it: every `report` format renders a pseudonym,
-# and `report --identify` is the only door to raw ones.
+# For local exports, privacy.anonymize governs *project* names in `assaio-agent dashboard`
+# and `digest`, and project, skill and sub-agent names in `export`. The team server ignores
+# this setting and always serves a pseudonymized dashboard. The interactive CLI tables
+# (status/report/effectiveness) always show real project names.
+# This setting does not govern member names in `report`. Every format shows a pseudonym
+# unless you pass `report --identify`, which shows the stored member value (a legacy name
+# or a keyed digest).
 # privacy:
 #   anonymize: true          # pseudonymize project names in the dashboard HTML; also
 #                             # governs member names in the dashboard's Team section
 #                             # (see server: below) -- override per run with
 #                             # --anonymize/--no-anonymize
 
-# Team server (`assaio-agent serve`): a self-hosted HTTP endpoint that collects usage
-# pushed by `assaio-agent sync` from every teammate's machine and serves it back as one
-# aggregated, pseudonymized-by-default Assay dashboard. This server and sync are the only
-# parts of assaio that use the network. You run and control this server yourself, on your
-# own network. A configured exec plugin is your own program; its network use is its own.
-# Security model: every route but the /healthz probe requires a bearer token, the dashboard
-# included. There is no
-# TLS -- put a reverse proxy in front (see internal/server's package doc). Not
-# production-hardened.
+# Team server (`assaio-agent serve`) runs a self-hosted HTTP endpoint on your own network.
+# It collects usage pushed by `assaio-agent sync` from each teammate's machine and serves
+# one aggregated Assay dashboard. The dashboard is always pseudonymized.
+# Only `serve`, `sync` and `evidence --github` use the network, each only when invoked.
+# `evidence --github` runs your own `gh` to ask GitHub about the repository. A configured
+# exec plugin is your own program and controls its own network use.
+# Every route except /healthz requires a bearer token, including the dashboard. The server
+# has no TLS. Put a reverse proxy in front (see internal/server's package doc). The server
+# is not production-hardened.
+# `serve` needs either server.token or server.members to start. Sync writes require
+# server.members. If the database already holds synced member rows, migrate it offline
+# once with `assaio-agent serve migrate-sync` before accepting writes.
 # server:
-#   addr: 127.0.0.1:8787      # listen address (loopback by default; widen deliberately);
-#                              # override with ASSAIO_SERVER_ADDR
-#   token: ""                 # required to start `serve`, at least 16 characters; override
-#                              # with ASSAIO_SERVER_TOKEN -- do not commit a real token here.
-#                              # With only this set, any holder can push under any member
-#                              # name: prefer members: below.
-#   members:                  # one secret per member -> the server decides who a request is
-#     alice: ""               # from the token, and ignores the name in the request body.
-#     bob: ""                 # Keep the real secrets out of a committed file.
-#   rate_limit_per_minute: 120 # per secret, not per address; a negative value disables it
+#   addr: 127.0.0.1:8787      # loopback by default; override with ASSAIO_SERVER_ADDR
+#   token: ""                 # shared bearer token, at least 16 characters, for dashboard
+#                              # reads only. It cannot authorize sync writes. Override with
+#                              # ASSAIO_SERVER_TOKEN. Never commit a real token.
+#   members:                  # when set, the server ignores the shared token. Map each
+#                              # member's keyed digest (member-v2- followed by 32 lowercase
+#                              # hex digits) to a unique bearer token of at least 16
+#                              # characters. Keep real tokens out of committed files.
+#     member-v2-00000000000000000000000000000000: ""
+#   rate_limit_per_minute: 120 # per token by default. A negative value disables the limit.
 
-# Sync (`assaio-agent sync`): pushes this machine's local usage to a team server.
-# member identifies the sender on the server. By default sync derives a stable
-# pseudonym from hostname+OS-user (e.g. "member-a1b2"), so a push is anonymous unless
-# you opt in to a real name below (pseudonymized is assaio's default privacy mode).
+# Sync (`assaio-agent sync`) pushes this machine's local usage to the team server.
+# Set ASSAIO_SYNC_IDENTITY_KEY in the client environment. Sync requires this private
+# 32-byte key as 64 hex digits. There is no YAML setting for it. Keep it on the clients
+# and back it up. A different key gives a different digest. Use the same key and member
+# input on every device belonging to one member.
+# Run `assaio-agent sync --print-member-digest` on the client to get the key for the
+# server.members entry. This makes no network request.
 # sync:
 #   server: ""                # team server base URL, e.g. http://assaio.internal:8787
-#   token: ""                 # override with ASSAIO_SYNC_TOKEN
-#   member: ""                # opt-in self-identification; default: auto pseudonym. A server
-#                              # configured with server.members decides this from your token
-#                              # and ignores whatever is set here.
+#                              # Override with ASSAIO_SYNC_SERVER. Sync warns if you use
+#                              # plain http:// to another machine because it sends the
+#                              # token and data in cleartext.
+#   token: ""                 # your own bearer token. Override with ASSAIO_SYNC_TOKEN.
+#   member: ""                # stable local input to the digest, never sent to the server.
+#                              # Empty uses the hostname and OS user.
 
 # Pricing basis: by default every "$" assaio prints is an ESTIMATE at public pay-as-you-go
 # API rates (the vendored LiteLLM table) -- not your actual spend. If you pay a flat

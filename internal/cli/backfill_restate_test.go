@@ -18,28 +18,36 @@ func TestBackfillExplainsWhatAReReadChanged(t *testing.T) {
 	tests := []struct {
 		name   string
 		result ingest.Result
+		counts []string
 		want   []string
 	}{
-		{"nothing changed", ingest.Result{Tool: "claude-code"}, nil},
-		{"a lowered figure", ingest.Result{Tool: "claude-code", Lowered: 2}, []string{"restated-down=2", "restated-down:"}},
+		{"nothing changed", ingest.Result{Tool: "claude-code"}, nil, nil},
+		{"a lowered figure", ingest.Result{Tool: "claude-code", Lowered: 2}, []string{"restated-down=2"}, []string{"restated-down:"}},
 		{
 			"a replaced model",
 			ingest.Result{Tool: "cline", Identity: store.IdentityChanges{Rows: 3, Model: 3}},
-			[]string{"identity-changed=3", "identity-changed:", "model 3"},
+			[]string{"identity-changed=3"},
+			[]string{"identity-changed:", "model 3"},
 		},
-		{"a kept name", ingest.Result{Tool: "codex", Identity: store.IdentityChanges{Kept: 1}}, []string{"identity-kept=1", "identity-kept:"}},
-		{"a changed step", ingest.Result{Tool: "codex", StepsChanged: 4}, []string{"steps-changed=4", "steps-changed:"}},
+		{"a kept name", ingest.Result{Tool: "codex", Identity: store.IdentityChanges{Kept: 1}}, []string{"identity-kept=1"}, []string{"identity-kept:"}},
+		{"a changed step", ingest.Result{Tool: "codex", StepsChanged: 4}, []string{"steps-changed=4"}, []string{"steps-changed:"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var out bytes.Buffer
+			var out, errOut bytes.Buffer
 			cmd := &cobra.Command{}
 			cmd.SetOut(&out)
-			printBackfillResults(cmd, []ingest.Result{tt.result})
-			got := out.String()
+			cmd.SetErr(&errOut)
+			printBackfillResults(cmd, outf, []ingest.Result{tt.result})
+			for _, c := range tt.counts {
+				if !strings.Contains(out.String(), c) {
+					t.Fatalf("stdout missing %q:\n%s", c, out.String())
+				}
+			}
+			got := errOut.String()
 			for _, w := range tt.want {
 				if !strings.Contains(got, w) {
-					t.Fatalf("output missing %q:\n%s", w, got)
+					t.Fatalf("stderr missing %q:\n%s", w, got)
 				}
 			}
 			for _, n := range notes {
@@ -48,7 +56,7 @@ func TestBackfillExplainsWhatAReReadChanged(t *testing.T) {
 					wanted = wanted || w == n
 				}
 				if !wanted && strings.Contains(got, n) {
-					t.Fatalf("output explains %q although nothing asked for it:\n%s", n, got)
+					t.Fatalf("stderr explains %q although nothing asked for it:\n%s", n, got)
 				}
 			}
 		})

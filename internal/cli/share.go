@@ -90,7 +90,7 @@ func runShare(cmd *cobra.Command, o shareOpts) error {
 	}
 	defer func() { _ = st.Close() }()
 	if empty {
-		cmd.Println(initSourceHint)
+		noteln(cmd, initSourceHint)
 		return nil
 	}
 	return shareFrom(cmd, st, start, o, false)
@@ -114,12 +114,12 @@ func shareStore(cmd *cobra.Command) (*store.Store, bool, error) {
 		return st, false, nil
 	}
 	_ = st.Close()
-	cmd.Println(shareFirstRunNotice)
-	cmd.Println()
-	if err := runBackfill(cmd, ingest.Options{}); err != nil {
+	noteln(cmd, shareFirstRunNotice)
+	noteln(cmd)
+	if err := runBackfill(cmd, ingest.Options{}, notef); err != nil {
 		return nil, false, err
 	}
-	cmd.Println()
+	noteln(cmd)
 	if st, err = openReportStore(cmd); err != nil {
 		return nil, false, err
 	}
@@ -163,7 +163,7 @@ func shareFrom(cmd *cobra.Command, st *store.Store, start time.Time, o shareOpts
 	// idle day. Saying so beats handing over a card with no figures on it, which is what the
 	// renderer would otherwise draw.
 	if len(in.Usage) == 0 {
-		cmd.Printf("No usage in the %s window, so there is nothing to render. Try a wider --since.\n", windowLabel(o.since))
+		notef(cmd, "No usage in the %s window, so there is nothing to render. Try a wider --since.\n", windowLabel(o.since))
 		return nil
 	}
 	basis := share.Basis{Sample: sample}
@@ -174,18 +174,18 @@ func shareFrom(cmd *cobra.Command, st *store.Store, start time.Time, o shareOpts
 	}
 	assay := share.Build(in, runValidatorResults(analyze.Validators(), &in), windowLabel(o.since), basis)
 	if o.format == "text" {
-		cmd.Print(share.Text(&assay))
+		out(cmd, share.Text(&assay))
 		return nil
 	}
 	if err := writeShareFile(o.output, &assay); err != nil {
 		return err
 	}
-	cmd.Printf("Wrote %s -- preview it, then copy the frame or save the reel.\n", o.output)
+	outf(cmd, "Wrote %s -- preview it, then copy the frame or save the reel.\n", o.output)
 	if o.noOpen {
 		return nil
 	}
 	if err := openInBrowser(cmd.Context(), o.output); err != nil {
-		cmd.Printf("Could not open a browser (%v); open %s yourself.\n", err, o.output)
+		notef(cmd, "Could not open a browser (%v); open %s yourself.\n", err, o.output)
 	}
 	return nil
 }

@@ -27,6 +27,48 @@
       }
     },
     {
+      "file": "production-dismissals-2.json",
+      "query": "production-dismissals-2.graphql",
+      "transport": "gh api graphql",
+      "sha256": "7015b12eea75a89f4349d1432295e89975a889b08478a6fae28f3e1276971e59",
+      "bytes": 41033,
+      "capturedFileModifiedAt": "2026-12-23T23:50:54.080489+00:00",
+      "scope": {
+        "repositories": [
+          "apache/airflow",
+          "elastic/elasticsearch",
+          "github/docs",
+          "MetaMask/metamask-extension",
+          "vercel/next.js",
+          "flutter/flutter"
+        ],
+        "selection": "nine individually named public pull requests, chosen for their dismissal shapes from the non-random search tallied in sampling-counts.json; never a rate",
+        "limit": 100
+      },
+      "captureTimes": {
+        "startedAt": "2026-12-23 23:50:49 UTC",
+        "completedAt": "2026-12-23 23:50:54 UTC",
+        "operation": "gh api graphql",
+        "request": "production-dismissals-2.graphql",
+        "response": "production-dismissals-2.json",
+        "projection": "last100 review-dismissal source fields only"
+      }
+    },
+    {
+      "file": "sampling-counts.json",
+      "query": "discover-search.graphql",
+      "transport": "local tally of gh api graphql responses",
+      "sha256": "4063c2dff4537afa78fdd3d6a74630726096bcd6862e6ba2f84ba6930e676408",
+      "bytes": 15878,
+      "capturedFileModifiedAt": "2026-12-23T23:50:49.307448+00:00",
+      "scope": {
+        "repositories": 44,
+        "pullRequests": 7858,
+        "dismissals": 100,
+        "selection": "public pull requests returned by search ordered by most comments, some limited to more than 80 comments; a finite non-random sample, never a rate"
+      }
+    },
+    {
       "file": "github-docs-dismissal-truncation.json",
       "query": "dismissal-truncation.graphql",
       "transport": "gh api graphql",
@@ -178,6 +220,10 @@
   ],
   "queries": [
     {
+      "file": "discover-search.graphql",
+      "sha256": "a0c5100f630cb5eccede3ece684461ab7be1185b7482bf8be9617d90cd15dc2d"
+    },
+    {
       "file": "dismissal-counts.graphql",
       "sha256": "31ac482782ba9e58f2d9adb470ae032ee84281a588968bfa790f3fa842b100e1"
     },
@@ -196,6 +242,10 @@
     {
       "file": "pr-timeline.graphql",
       "sha256": "af8ae0c9ea5504505fed436bdeef72cf837d841a0222961670fa8440720882f1"
+    },
+    {
+      "file": "production-dismissals-2.graphql",
+      "sha256": "ed9154e251eaa7533c314d658c2b488ba2d6274fe4f0db5dba8d059b70835323"
     },
     {
       "file": "production-dismissals.graphql",
@@ -218,9 +268,6 @@
   "personFieldsRequested": [],
   "sourceTimes": "payload timestamps are source-stated; file-modified times only record local capture completion",
   "uncapturedCases": [
-    "changes_requested dismissal",
-    "null dismissal review",
-    "more than100 dismissal events",
     "vanished-commit workflow lifetimes",
     "authoritative applied one-parent merge method",
     "historical revert relationship"

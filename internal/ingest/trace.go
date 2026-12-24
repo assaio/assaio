@@ -25,7 +25,7 @@ type parsed struct {
 // SQLite file permanently and made backfill print a step count for rows that no longer existed
 // when the command returned. A step the store rejects at its vocabulary boundary is counted as
 // skipped, because silent loss is the one thing skip-and-count exists to prevent.
-func ingestSteps(ctx context.Context, st *store.Store, res *Result, steps []usage.Step) error {
+func ingestSteps(ctx context.Context, res *Result, steps []usage.Step) error {
 	if len(steps) == 0 {
 		return nil
 	}
@@ -53,13 +53,12 @@ func ingestSteps(ctx context.Context, st *store.Store, res *Result, steps []usag
 		}
 		kept = append(kept, steps[i])
 	}
-	w, err := st.InsertSteps(ctx, kept)
+	w, err := res.run.InsertSteps(ctx, kept)
 	if err != nil {
 		return err
 	}
 	res.Steps += w.Inserted
 	res.Skipped += w.Rejected
-	res.StepsChanged += w.Changed
 	return nil
 }
 

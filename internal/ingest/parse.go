@@ -7,7 +7,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/assaio/assaio/internal/store"
 	"github.com/assaio/assaio/internal/usage"
 )
 
@@ -16,7 +15,7 @@ import (
 // fatal condition partway through (e.g. a scanner error on a corrupt trailing line)
 // still returns every record it recovered before that point, and skip-and-count means
 // good data is inserted, not thrown away because the rest of the file was not (AGENTS.md).
-func ingestParsed(ctx context.Context, st *store.Store, cache *projectCache, res *Result, recs []usage.Record, skipped int, parseErr error) error {
+func ingestParsed(ctx context.Context, cache *projectCache, res *Result, recs []usage.Record, skipped int, parseErr error) error {
 	if parseErr != nil {
 		res.Failed++
 	}
@@ -28,13 +27,11 @@ func ingestParsed(ctx context.Context, st *store.Store, cache *projectCache, res
 	resolveProjects(recs, cache)
 	res.Records += len(recs)
 	res.ZeroToken += zeroTokenCount(recs)
-	n, w, err := st.InsertLocal(ctx, recs)
+	n, err := res.run.Insert(ctx, recs)
 	if err != nil {
 		return err
 	}
 	res.Inserted += n
-	res.Lowered += w.Lowered
-	res.Identity.Add(w.Identity)
 	return nil
 }
 

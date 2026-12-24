@@ -41,6 +41,11 @@ func reconcileColumns(ctx context.Context, db *sql.DB) error {
 		// from external input.
 		stmt := fmt.Sprintf(`ALTER TABLE usage_record ADD COLUMN %s %s`, col.name, col.def)
 		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			// Another process opening the same store can add the column between the read
+			// above and this statement; finding it there is the outcome both wanted.
+			if now, readErr := existingColumns(ctx, db); readErr == nil && now[col.name] {
+				continue
+			}
 			return fmt.Errorf("add column %s: %w", col.name, err)
 		}
 	}

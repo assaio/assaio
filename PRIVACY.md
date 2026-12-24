@@ -8,7 +8,8 @@ inaccurate, that is a bug — please report it.
 
 The agent reads local session logs written by AI coding tools:
 
-- **Claude Code** — `~/.claude/projects/**/*.jsonl`
+- **Claude Code** — `~/.claude/projects/**/*.jsonl` by default, or `projects/**/*.jsonl`
+  under `CLAUDE_CONFIG_DIR` when set
 - **OpenAI Codex CLI** — `~/.codex/sessions/**` and `~/.codex/archived_sessions/**`
 - **Gemini CLI** — `~/.gemini/tmp/<hash>/chats/session-*.jsonl`
 - **GitHub Copilot CLI** — `~/.copilot/session-state/*/events.jsonl` (honors `COPILOT_HOME`)
@@ -24,18 +25,23 @@ The agent reads local session logs written by AI coding tools:
 
 It reads these files; it never modifies or deletes them.
 
-Two files that are **not** session logs are read as well, both for one number each and neither
-stored:
+The agent also reads two files that are **not** session logs for one number each. It stores
+neither file.
 
 - `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS, or
   `/etc/claude-code/managed-settings.json` on Linux — the machine-wide managed policy.
-- `~/.claude/settings.json` — your own Claude Code settings.
+- `~/.claude/settings.json` — your own Claude Code settings, or `settings.json` under
+  `CLAUDE_CONFIG_DIR` when set.
 
-`assaio-agent doctor` decodes exactly one key from the first of those that sets it,
-`cleanupPeriodDays`, to state how long Claude Code keeps its own transcripts — which is the
-real ceiling on how far back any report can ever reach. Nothing else in either file is decoded,
-and the value is printed, never stored. A project's own `.claude/settings.json` is deliberately
-not read: `doctor` answers for the machine, and one repository's setting is not the machine's.
+`assaio-agent doctor` takes `cleanupPeriodDays` from the first file in that order that sets it.
+It decodes nothing else in either file. It prints the value and never stores it. The value says
+how long Claude Code keeps its transcripts, which limits how far back a report can reach.
+`doctor` checks retention for the machine, so it skips each project's own `.claude/settings.json`.
+
+`doctor` and `init` also look in your home directory for `.claude` or `.claude-*` directories
+whose `projects` directory falls outside the configured roots. They check only that the directory
+exists and whether it is the same directory as one already read. They open no files inside it.
+They print the paths so you can add them under `sources.claude` and store nothing about them.
 
 If you configure exec plugins (`plugins:` in `config.yaml`), each one is a program you
 chose that runs as a subprocess with your user privileges and reads whatever its own
@@ -70,7 +76,9 @@ They run in `assaio-agent check` and can only emit alerts back.
 
 From each session log, the parsers extract only usage accounting fields:
 
-- token counts (input, output, cache-read, cache-write, reasoning)
+- token counts (input, output, cache-read, cache-write, reasoning). Only Claude Code reports
+  how many cache-write tokens bought a 1-hour cache lifetime. `cache_write_1h` stores that
+  portion of cache-write and adds nothing to the total.
 - model name
 - timestamp
 - session ID
@@ -97,7 +105,12 @@ From each session log, the parsers extract only usage accounting fields:
   (e.g. `apps/mobile`), or empty when the session ran at the root. Always relative:
   never an absolute path, never the home directory.
 - git branch name, when the log records it
-- entrypoint label — how the tool was invoked (e.g. `cli`)
+- entrypoint label — how the source says the tool was invoked (e.g. `cli`). `assaio` stores,
+  exports and syncs it as written. `report --by entrypoint` and the entrypoint column in
+  `report` JSON and CSV print it as written. `analyze`, `status` and the dashboard print a
+  value this build does not recognize only if it has at most 32 characters, all letters,
+  digits, hyphens, underscores or dots. They name at most five such values and count the rest.
+  The `share` card never prints a recorded value.
 - granularity — whether a record is a single turn or a session-level aggregate
 - AI line counts — lines added and removed, derived from the `+`/`-` markers of diff hunks
   or the line boundaries in a tool-recorded created or deleted file body. That content is
@@ -122,35 +135,52 @@ From each session log, the parsers extract only usage accounting fields:
 - tool error counts — how many of a turn's tool calls came back an error
 - a sub-agent flag — whether the turn ran inside a sub-agent (`1` or `0`), read from the
   log's own marker
+- `tool` — which AI coding tool the record came from (e.g. `claude-code`), or `plugin:<name>`
+  for a parser plugin you configured
+- `project_conflict` — `1` when two reads of the same completed sub-agent aggregate named
+  different projects, `0` otherwise
+- `dedupe_key` — a key that prevents the same record from being stored twice. Built-in parsers
+  use identifiers from the log: a response or line id, a session or conversation id paired with
+  a position or model name, or a sub-agent id. Codex and Gemini also use a short checksum of
+  the file's first line. A parser plugin supplies its own key.
+- `member` — empty on a personal machine and filled only in a team server's store
+- `id` — a row number the database assigns
 
-Two additional fields on this list are **tool-assigned text labels**:
+Three additional fields are **tool-assigned text labels**:
 
 - skill — the skill the tool itself attributed the turn to (e.g. `code-review`)
 - sub-agent type — the kind of sub-agent the turn ran as (e.g. `general-purpose`)
+- `cache_miss_reason` — the reason Claude Code gives for a prompt-cache miss (e.g.
+  `messages_changed` or `tools_changed`). The parser keeps only labels of at most 64
+  characters made up of lowercase letters, digits and underscores.
 
-Both are category labels the tool assigns, not anything you typed, and they exist so a
-report can say where the spend went. They are names people choose, though, so a shared
-report treats them exactly like project names: `--anonymize` (the default for the team
-server and the published dashboard) replaces them with stable pseudonyms.
+The tool assigns the skill and sub-agent type so a report can say where the spend went.
+Neither comes from your prompt, but people choose these names. Shared reports treat them like
+project names. `--anonymize`, the default for the published dashboard, replaces them with stable
+pseudonyms. The team server always pseudonymizes them. The cache-miss reason is a vendor
+category and is never pseudonymized.
 
-That is the complete list of what a usage record holds; the step timeline below adds its own,
-and nothing else is stored. The record combines the identifiers and metadata named above with
-numeric counts of how much AI produced, how efficiently, and with how much friction. No field
-carries prompt text, model output, or code content: a diff line contributes a `+1` or a `-1`,
-and a created or deleted file contributes its line count, then the content is discarded.
+That is the complete list of what one usage record holds. The record combines identifiers and
+metadata with numeric counts of how much AI produced, how efficiently and with how much friction.
+No field carries prompt text, model output or code content. A diff line contributes a `+1` or a
+`-1`, and a created or deleted file contributes its line count. The parser then discards the
+content. "The step timeline" directly below describes the step records. For session labels see
+"What you add yourself" and for the other tables see "Where your data lives".
 
 ### The step timeline
 
-Beside those per-turn records, `assaio` stores a session's **sequence**: one row per step,
-holding only what kind of step it was (from a closed list: assistant turn, read, search,
-command, edit, other, compaction), its position in the sequence, the model, its token cost,
-and how it ended (from a closed list: ok, error, denied, truncated, or nothing when the log did
-not say).
+Beside the per-turn records, `assaio` stores a session's **sequence**, one row per step.
+Each row holds the tool, session id, timestamp, position in the sequence, model, token cost
+and a dedupe key built from log identifiers. It also holds the id of the sub-agent whose
+sequence it belongs to, empty for the main transcript. The tool writes that id and it can
+include a name somebody chose. The step kind comes from a closed list (assistant turn, read, search,
+command, edit, other, compaction). The outcome is ok, error, denied, truncated, or empty when
+the log did not say how the step ended.
 
-Two sources contribute one: Claude Code since v0.20.0, and Codex CLI since v0.26.0. The other
-four store no sequence at all — not an empty one — because their logs record no order to read.
-Codex's adds nothing to this list and states less of it: it marks how a step ended only for a
-file edit, and only a patched file gives a step the integer described next.
+`assaio` reads a sequence from Claude Code since v0.20.0 and Codex CLI since v0.26.0. It reads
+no sequence from GitHub Copilot CLI, Antigravity CLI, Gemini CLI or Cline. It stores no sequence
+for those four, even an empty one. Codex adds no fields to this list. It records an outcome
+only for a file edit, and only a patched file gives a step the integer described next.
 
 One field there deserves its own paragraph, because it is the only one that stands for a file:
 
@@ -213,18 +243,41 @@ pull your account data.
 ## Local repository evidence
 
 `assaio-agent evidence --repo <path>` and `assaio-agent survival --repo <path>` read a local
-git repository only when invoked. The collector returns one content-free observation per
-commit reachable from `HEAD`: commit hash, the time it was written (git's author time) and the
-time it reached its branch, parent count, added/removed line counts, changed-file count, a
-test/source/docs/config/generated/other category split, whether git itself gave the commit a
-generated revert subject, and whether GitHub.com's own identity committed it. For that last fact,
-git matches the committer itself and returns only commit hashes, so assaio reads no author or
-committer name or e-mail.
+git repository only when invoked. For each commit reachable from `HEAD` in the window, both
+read `git log` and keep an observation in memory. It holds the hash, commit time (when it reached
+its branch), author time (when it was written) and only the count of parent hashes. Both sum the
+added and removed line counts per file and use log paths only to count changed files and get the
+test/source/docs/config/generated/other split. They drop the subject after checking for git's
+generated revert prefix. The observation holds those counts, the split, the revert flag and whether
+GitHub.com's own identity committed it. Git matches the committer and returns only hashes.
 
-Git paths are read in memory only to choose a category. The commit subject is read only to
-recognize that revert prefix. Neither is returned, stored or printed, and branch names, diffs
-and file bodies are not part of the observation at all. Commit observations and derived
-session→commit results are recomputed in memory and never written to SQLite.
+Only `evidence` reads the address git resolves for `user.email` in this clone. It reads no other
+identity key, including `user.name`. It holds the address in memory and passes it to local
+`git log` as an author filter. Git compares author addresses and returns only hashes. `evidence`
+receives no commit's author or committer name or address. `--no-identity` skips the read and
+comparison. With no address set there is nothing to compare. Anyone who can list your processes
+can see the address in git's arguments while it runs. Even with `--github`, `evidence` never
+stores, prints, exports, syncs or sends the address or includes it in an error message.
+
+`evidence` prints the basis for the comparison and labels each candidate and alternative.
+Candidates are `configured` or `unknown`. A commit GitHub landed under another address stays a
+candidate as `unknown`. Commits labelled `other` are alternatives only. `evidence` counts commits
+GitHub landed under another address and sessions with only `other` commits in reach. It gives
+no totals per address.
+
+Only `survival` lists the paths changed in the window and holds them in memory to run `git blame`
+on each at `HEAD`. Git reads the file but returns no line of it. For each run of lines, `survival`
+receives the commit hash, two line numbers and a line count. For each commit it also receives the
+author and committer names, e-mails, times and time zones, the subject, the previous commit's hash
+and the file name. It keeps only line counts per commit hash for the tally and discards the rest.
+It prints only counts, a rate, commit ages, the category split and the project name. It prints no
+commit hash, person's name, e-mail, path or line.
+
+Observations exclude branch names, diffs and file bodies. Neither command prints paths or subjects.
+Both recompute results in memory on every run. Neither stores observations, derived session→commit
+results, line counts per commit, subjects, paths, names, e-mails or file content in SQLite or
+elsewhere. Neither sends anything read from git. With `--github`, `evidence` asks GitHub through
+your own `gh`. The request names the repository and never a commit. See the `--github` section.
 
 `evidence` combines those observations with the local store's session id, tool, project
 name, the repository the session's rows resolved to (read as a local number and never printed)
@@ -306,10 +359,12 @@ The location honors `XDG_DATA_HOME`. This file never leaves your machine.
 Beside the usage records, the same file holds three small bookkeeping tables. None holds
 usage, and each exists only so a repeat command stays cheap and honest:
 
-- `ingest_file` — one row per input already parsed: its **path on your disk**, size,
-  modification time, and which build read it. This is the only place `assaio` stores a
-  full local path, and it is never synced, exported, or shown in a dashboard. Rows for
-  files that are no longer on disk are dropped on the next pass.
+- `ingest_file` — one row per input already parsed, with its **path on your disk**, size,
+  modification time and the build that read it. This is the only place `assaio` stores a
+  full local path. It is never synced, exported or shown in a dashboard. A pass drops a
+  missing file's row only if it searched the log root that held the file. A row under
+  another root, such as a second Claude Code config directory, stays until a pass searches
+  that root.
 - `ingest_source` — one row per source per `backfill` run, holding only counts (files
   found, files read, records, skipped lines, records carrying no tokens) and a timestamp.
   It is what the format-drift canaries compare against, and only the newest runs per tool
@@ -318,8 +373,14 @@ usage, and each exists only so a repeat command stays cheap and honest:
   reported plus the build that parsed them, so the next digest can say what *moved*. A few KB
   each, never usage rows, and all but the newest few are deleted whenever one is written.
 
-All three can be deleted at any time; the only cost is one slow re-parse, a reset drift
-baseline, and a digest with nothing to compare against.
+You can delete all three at any time. The only costs are one slow re-parse, a reset drift
+baseline and a digest with nothing to compare against.
+
+`clear --all` empties all three, including the per-source run times and counts in
+`ingest_source`. `clear --tool` drops that tool's `ingest_file` rows. `clear --older-than`
+keeps `ingest_file`. Both keep `ingest_source`. Every clear of usage records empties
+`digest_snapshot`, whatever the scope, so the next digest reports a first run.
+`clear --labels` alone leaves the saved comparison in place.
 
 A fourth table, `session_label`, holds the labels described under "What you add yourself" —
 one row per session you marked, carrying only the three vocabulary values and a timestamp.
@@ -327,36 +388,73 @@ Unlike the three above it is **not** a cache: nothing can rebuild it, so it is t
 `clear` never removes without being asked. Its size is bounded by how many sessions you
 marked by hand (~80 bytes each), not by how much you have ingested.
 
-Two more tables hold repository identity: `repository`, one row per repository root seen —
-its name, its key and the number it is shown with when the name is shared — and
-`repository_salt`, the 32 random bytes the keys are derived with. Neither leaves this
-machine. `clear --older-than` and `clear --tool` keep both, so a repository keeps its number;
-`clear --all` empties `repository` and replaces the salt, so no repository name or keyed hash
-of a path remains.
+Two tables hold repository identity. `repository` holds one row per repository root seen,
+with its name, its key and the number shown when repositories share a name. `repository_salt`
+holds the 32 random bytes used to derive the keys. Neither leaves this machine.
+`clear --older-than` and `clear --tool` keep both, so each repository keeps its number.
+`clear --all` empties `repository`, draws a fresh salt and rewrites the store file. No deleted
+repository name or keyed hash of a path remains in the file.
+
+`covered_subagent` holds one row per Claude Code sub-agent whose own turns are stored. It holds
+the tool, the id as the tool wrote it prefixed with `agent:`, and the time of the latest turn.
+Claude Code records each turn in the sub-agent's transcript and one total in the parent's.
+The row keeps that total out even after Claude Code deletes the sub-agent's transcript.
+Deleting the row by hand can count the same work twice. The table holds no content and is
+never synced, exported or shown. `clear` removes each row under the same scope as the turns
+it represents.
+
+`usage_record_pre_response_grain` holds Claude Code records from before v0.12 that an upgrade
+moved into this archive. It has the same kinds of fields as a usage record, including project,
+branch and session id. It is empty in a store with no such history. No report reads it and
+nothing can rebuild its rows. Only `clear --all` empties it.
+
+`sync_protocol` holds one row with the sync format version for member rows. `schema_migration`
+lists the names of schema changes applied to the file. Neither holds usage, anything from a session
+log, a path on your disk or a project, person or file name from your work.
 
 ## How to delete it
 
 ```sh
+# Delete all usage and rewrite the store. Keep session labels.
 assaio-agent clear --all --yes
-assaio-agent compact          # actually return the freed space to the filesystem
+
+# Or delete only usage older than 90 days, then rewrite the store.
+assaio-agent clear --older-than 90d --yes
+assaio-agent compact
 ```
 
-`clear` refuses to run without an explicit scope (`--all`, `--older-than`, `--tool`, or
-`--labels`) and the `--yes` confirmation flag. The first three delete usage records and keep
-your session labels, reporting how many they kept; `--labels` is the deliberate way to delete
-those too. `--all` also deletes the repository names and keys described above, and deleting the
-database file removes everything at once. Note that deleting rows frees pages *inside* the
-database file without shrinking it — `compact` is what returns that space to your
-filesystem. You can also simply delete the database file. Because all data is local and
-self-contained, this makes `assaio` straightforward to operate under GDPR-style deletion
-requirements.
+`clear` requires an explicit scope (`--all`, `--older-than`, `--tool` or `--labels`). Without
+`--yes` it prints which store it would clear and what the scope would delete, deletes nothing
+and exits non-zero. The first three scopes delete usage records and their step timelines.
+They keep session labels and report how many they kept. `--labels` alone or with `--all`
+deletes every label. With `--older-than` or `--tool` it deletes only the labels of sessions
+removed entirely. Every clear of usage records drops the saved digest comparison, so the next
+digest reports a first run.
+
+`--all` deletes every usage record, forgets the repositories, draws a fresh salt and empties
+both the archive from before v0.12 and the per-source run history. It rewrites the store file
+so nothing it deleted remains in the file. Labels stay unless you also pass `--labels`.
+If another process such as `export` is reading the store, the rewrite cannot finish. `clear`
+exits non-zero and tells you the records are deleted but their bytes remain in the file until
+`assaio-agent compact` succeeds. `compact` fails for the same reason until the reader finishes.
+
+Any narrower scope that deletes something, including `--labels` alone, leaves readable bytes
+of the deleted rows in the file. `clear` tells you to run `compact` to rewrite the file and
+return the freed space to the filesystem. You can also delete the database file to remove
+everything at once. Keeping the data local and self-contained makes GDPR-style deletion
+straightforward to operate.
+
+After `--all` or `--tool`, the next `backfill` re-reads the affected transcripts still on disk.
+After `--older-than`, a plain `backfill` skips what it has already read. Pruned records return
+if the tool appends to their transcript, if you upgrade `assaio-agent` and run `backfill`, or
+if you run `backfill --full`. Records whose transcripts the tool has deleted do not return.
 
 ## Network
 
 The core analysis commands — `backfill`, `report`, `effectiveness`, `analyze`, `status`,
-`dashboard`, `share`, `reconcile`, `evidence` without `--github`, `survival` — make **no network calls**. The model price table is embedded into the binary
-at build time, so every report works fully offline; nothing is fetched, uploaded, or
-phoned home.
+`dashboard`, `share`, `reconcile`, `export`, `evidence` without `--github`, `survival` — make
+**no network calls**. The model price table is embedded into the binary at build time, so every
+report works fully offline. Nothing is fetched, uploaded, or phoned home.
 
 Three **optional commands are the exception**, and only when you invoke them.
 `assaio-agent sync` uploads your usage records to a team server, and `assaio-agent serve` runs
@@ -400,6 +498,52 @@ reasons carry a date from your own machine: the day your store's history begins,
 source was last read. It also says how many sources the sums leave out and what share of the
 volume they held. None of that is a name and none of it is a path, but all of it describes your
 store rather than a vendor — and it is on the image, so read the note before you post it.
+
+### `assaio-agent export`
+
+`assaio-agent export` writes records for another program. It is separate from the two shareable
+artifacts above and offers less protection than `share`. It writes one NDJSON document
+(`assaio.snapshot/v1`) for the selected window (default 30 days) to standard output or to a
+file with `--output`. Nothing is sent. You decide what to do with the file. Each file covers
+one store's activity. The command refuses stores with team member rows. Combining files from
+several machines into a per-person table is unsupported.
+
+- **Manifest** — the first line gives the schema id, scope (one store), build, time written,
+  window, record grain and how a later snapshot replaces an earlier one. It gives the price
+  table's snapshot date, model count and number of models kept at their last list price. It
+  identifies costs as API-equivalent estimates and states the measurement layer of each count
+  and each figure on a usage, session or step line. For each source it gives the tier, the
+  signals it answers and the last ingest run's time, files found, files read, records, skipped
+  lines and zero-token records. It counts usage records, sessions, steps, unpriced records and
+  their tokens, records with no token counter, records from sources that record no lines and
+  records by repository status. It says whether steps are included and how far back the store
+  holds them.
+- **Usage** — one line per usage record gives a digest of the store's dedupe key, timestamp,
+  tool, model, whether the record covers a turn or a session, the source's own name for how the
+  run started, session id, whether it ran in a sub-agent, project name, repository status and
+  number. Token counts cover input, output, cache read, cache write, the 1-hour portion of cache
+  write and reasoning. Activity counts cover lines added and removed, edits, tool calls in total
+  and by purpose (read, search, command, write or other), tool errors, rejections, compactions
+  and rework lines. Labels give the skill, sub-agent type and cache-miss reason. The cost gives
+  the API-equivalent estimate in US dollars, whether the record was priced, the price-table entry
+  used and whether the price is the last list price of a model the table no longer publishes.
+  For an unpriced record, the estimate and the entry are `null`. The state is always "current".
+- **Session** — one line per session gives the session id, tool, a start class (terminal,
+  scripted, unrecognized, mixed or startless) in place of the source's start name, a
+  representative model, project name, repository status and number, first and last timestamps,
+  turns, active minutes, output tokens, peak context tokens, edits and compactions.
+- **Step** — only `--steps` adds a line per stored step with the session id, sequence number
+  within the session, position, timestamp, kind, outcome and target integer.
+
+Every line starts with its type (manifest, usage, session or step). Repository status is resolved,
+unresolved or ambiguous. A resolved repository's number is valid only within that document.
+A field is `null` when the source does not record it.
+
+Project, skill and sub-agent names are pseudonyms unless `privacy.anonymize` is false. Session
+ids, model names, timestamps and the source's start names pass through unchanged. Even a
+pseudonymized file can be joined to other data with the same session ids, so it is not anonymous.
+The file never includes git branches, directory paths (including the subpath), session labels,
+the repository key, a git identity or address, the sub-agent id or the store's own dedupe key.
 
 ## Telemetry
 
@@ -449,8 +593,8 @@ SQLite free pages and WAL files may retain old values. Historical collisions in 
 member labels cannot be separated. Do not run an older server binary against a migrated
 database.
 
-Reading a central store with `report` pseudonymizes member labels in table, JSON and CSV;
-`report --identify` exposes the stored label, which is a keyed digest for v2 rows, not the
-original local member input. A metric plugin receives pseudonyms rather than local names.
-The deeper stage — correlating with git remotes and issue trackers for survival, bug and
-quality signals — is still ahead; see [ROADMAP.md](ROADMAP.md).
+When reading a central store, `report` pseudonymizes member labels in table, JSON and CSV.
+`report --identify` exposes the stored label. For v2 rows this is a keyed digest and does not
+reveal the original local member input. A metric plugin receives pseudonyms in place of local
+names. The server holds usage only. Survival and delivery evidence run locally and their
+results are never sent to the server.

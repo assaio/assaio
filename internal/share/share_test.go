@@ -37,7 +37,7 @@ func sampleInput(t *testing.T) analyze.Input {
 			})
 		for s := range 4 {
 			sessions = append(sessions, store.SessionRow{
-				SessionID: "s", Project: secretProject, Tool: "claude-code", Model: "claude-opus-4-8",
+				SessionID: "s", Project: secretProject, Tool: "claude-code", Model: "claude-opus-4-8", Entrypoint: "cli",
 				FirstTs: day.Add(time.Duration(s*5) * time.Hour), LastTs: day.Add(time.Duration(s*5+1) * time.Hour),
 				Turns: 6, OutputTokens: int64(1000 * (s + 1)), PeakContextTokens: 30000,
 				Edits: int64(s), ActiveMinutes: 25,
@@ -142,8 +142,8 @@ func TestEveryWindowGetsAHookAndAnArchetype(t *testing.T) {
 	}{
 		{name: "empty window"},
 		{name: "sample data", sample: true},
-		{name: "first day", facts: facts{sessions: 3, tokens: 412_000, historyDay: 2}},
-		{name: "heavy", facts: facts{sessions: 2500, tokens: 42e9, lines: 744_000, activeDays: 26}},
+		{name: "first day", facts: facts{sessions: 3, tokens: 412_000, tokensOK: true, historyDay: 2}},
+		{name: "heavy", facts: facts{sessions: 2500, tokens: 42e9, tokensOK: true, lines: 744_000, activeDays: 26}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -37,13 +37,13 @@ func (premiumSmallTurns) Propose(e *Evidence) []Record {
 		ID:    "premium-small-turns/window",
 		Title: "Try a cheaper model on the premium turns that produced almost nothing",
 		Evidence: []string{
-			humanize.Int(candidates) + " premium-model turns produced under the small-output ceiling",
-			"share of premium turns: " + figureValue(verdict, "small-output premium"),
+			humanize.Int(candidates) + " of the premium-model turns made no tool call and produced fewer than 300 output tokens",
+			"small turns among premium turns with no tool call: " + figureValue(verdict, "small-output premium"),
 			"read on " + humanize.Int(int64(verdict.Confidence.Samples)) + " " + verdict.Confidence.Unit +
 				" at " + verdict.Confidence.Label + " confidence",
 		},
 		Confidence: verdict.Confidence.Label,
-		Scope:      "premium-model turns in this window",
+		Scope:      "all premium-model turns with no tool call in this window, counting terminal sessions, sub-agents, scripted runs and runs whose start is not recorded or not recognized together",
 		Action: "Route one routine kind of work -- the one you would least defend on the strong model -- to a cheaper " +
 			"one for a fortnight. Label those sessions with `assaio-agent mark` so the comparison is per kind of work rather than an average.",
 		Prerequisites: []string{
@@ -59,7 +59,7 @@ func (premiumSmallTurns) Propose(e *Evidence) []Record {
 		},
 		Rollback:     "Route the work back to the premium model; nothing stored changes and no figure is lost.",
 		ReviewWindow: "14d",
-		FollowUp:     "`assaio-agent effectiveness --by task --compare` on the labelled slice: cost per accepted line, beside rework on the same sessions",
+		FollowUp:     "After two weeks, run `assaio-agent effectiveness --since 14d --by task --compare` for Δ COST $ and Δ AI LINES by labelled task vs the previous 14 days. Run `assaio-agent analyze rework --task <class>` for rework in the same class.",
 		Status:       StatusProposed,
 	}}
 }

@@ -25,7 +25,7 @@ const mainBranch = "main"
 // the observations it will actually receive rather than a shape invented here.
 func (s *Scenario) Build(dir string) (Fixture, error) {
 	ctx := context.Background()
-	if err := initRepo(ctx, dir); err != nil {
+	if err := initRepo(ctx, dir, s.NoIdentity); err != nil {
 		return Fixture{}, err
 	}
 	f := Fixture{Root: dir, Hashes: make(map[string]string, len(s.Commits))}
@@ -55,6 +55,9 @@ func (s *Scenario) Build(dir string) (Fixture, error) {
 		if err := s.buildChanges(ctx, dir, &f); err != nil {
 			return Fixture{}, err
 		}
+	}
+	if f.Authorship, err = readAuthorship(ctx, dir, &f); err != nil {
+		return Fixture{}, err
 	}
 	f.Sessions = s.records(vcs.Project(dir))
 	f.Confirmed = make(map[string]string, len(s.Corrections))
@@ -96,10 +99,17 @@ func (s *Scenario) records(project string) []usage.Record {
 	return out
 }
 
-func initRepo(ctx context.Context, dir string) error {
+// initRepo configures the clone's identity in the repository itself, so no fixture reads the
+// developer's. An empty user.email is how a fixture states "not configured": it outranks any
+// address the machine's own configuration holds.
+func initRepo(ctx context.Context, dir string, noIdentity bool) error {
+	address := corpusAddress
+	if noIdentity {
+		address = ""
+	}
 	for _, args := range [][]string{
 		{"init", "--initial-branch=" + mainBranch},
-		{"config", "user.email", "corpus@assaio.test"},
+		{"config", "user.email", address},
 		{"config", "user.name", "Corpus"},
 	} {
 		if err := git(ctx, dir, args...); err != nil {

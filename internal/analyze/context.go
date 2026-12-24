@@ -3,6 +3,7 @@ package analyze
 import (
 	"github.com/assaio/assaio/internal/humanize"
 	"github.com/assaio/assaio/internal/layer"
+	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/report"
 )
 
@@ -39,24 +40,30 @@ func (contextValidator) Analyze(in Input) Result {
 	// The verdict is the compaction rate, so the metric reaches exactly as far as compaction
 	// capture does: a source that never marks a context overflow reports none, and averaging
 	// that silence in would read as a window whose sessions all sat comfortably inside it.
-	stats := report.BuildSessionStats(in.Sessions, in.Now)
+	// Every figure is read over the scope's counted sessions, so the row describes one population.
+	scope := ScopeSessions(in.Sessions)
+	stats := report.BuildSessionStats(scope.Counted, in.Now)
 	r.restsOn(stats.Compacting, "sessions with compaction capture")
-	r.covering(shareOf(int64(stats.Compacting), int64(stats.Count)))
-	r.Figures = contextFigures(&stats, in.Sessions)
+	r.covering(shareOf(int64(stats.Compacting), int64(scope.Total())))
+	r.Figures = contextFigures(in.Sessions, &stats, &scope)
+	r.Caveats = []string{scope.Caveat("every figure here")}
 	if stats.Compacting == 0 {
 		r.Read = noDataRead
 		r.Purity = neutralPurity
-		r.Takeaway = "No source in this window marks a context compaction, so context health cannot be read from it."
-		r.Caveats = []string{contextCoverageCaveat(&stats)}
+		r.Takeaway = scope.nothingAnswers(in.Sessions, "marks a context compaction", "context health cannot be assessed",
+			parser.SignalCompactionsCount)
+		if stats.Count > 0 {
+			r.Caveats = append(r.Caveats, contextCoverageCaveat(&stats))
+		}
 		return r
 	}
 	sufficientSample := stats.Compacting >= contextMinSessionsForHealthy
 
 	r.Read = contextRead(sufficientSample)
 	r.Purity = neutralPurity
-	r.Takeaway = contextTakeaway(sufficientSample, stats.CompactionRate)
+	r.Takeaway = contextTakeaway(scope.Noun(), sufficientSample, stats.CompactionRate)
 	if narrowestBasis(&stats) < stats.Count {
-		r.Caveats = []string{contextCoverageCaveat(&stats)}
+		r.Caveats = append(r.Caveats, contextCoverageCaveat(&stats))
 	}
 	if sufficientSample {
 		r.Caveats = append(r.Caveats, unsourcedLine("a compaction rate", ownHistoryWouldSettleIt))
@@ -74,10 +81,10 @@ func contextRead(sufficientSample bool) Read {
 	return reportedRead
 }
 
-func contextTakeaway(sufficientSample bool, compactionRate float64) string {
+func contextTakeaway(noun string, sufficientSample bool, compactionRate float64) string {
 	if !sufficientSample {
-		return "Too few sessions with compaction capture this window to read a compaction rate."
+		return "Too few " + noun + " come from sources that record compactions to estimate the rate."
 	}
-	return humanize.Percent(compactionRate) + " of the sessions that record it hit context compaction. " +
-		"A high rate points at sessions outgrowing their context window mid-task, which shorter, more focused sessions address -- it is not a quality problem, and nothing published says where it becomes one."
+	return humanize.Percent(compactionRate) + " of the " + noun + " from sources that record context compactions had at least one. No published threshold exists, so " +
+		"assaio reports the rate without grading it. The rate does not measure quality."
 }

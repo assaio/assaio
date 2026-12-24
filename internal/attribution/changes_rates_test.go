@@ -19,14 +19,14 @@ func TestReviewShareUsesWholeNamedMergedPRPopulation(t *testing.T) {
 		value      *float64
 		reason     string
 	}{
-		{"one of two", nil, 2, 2, pointerTo(1), pointerTo(0.5), ""},
+		{"one of two", nil, 2, 2, pointerTo(1), nil, reasonTooFewForAShare},
 		{"shared PR across sessions", func(_ *PullRequests, _ []Result) []Result {
 			return append(namesPR(1), namesPR(1)...)
-		}, 1, 1, pointerTo(1), pointerTo(float64(1)), ""},
+		}, 1, 1, pointerTo(1), nil, reasonTooFewForAShare},
 		{"named only by alternative", func(_ *PullRequests, _ []Result) []Result {
 			return []Result{{Alternatives: namesPR(1)[0].Candidates}}
-		}, 1, 1, pointerTo(1), pointerTo(float64(1)), ""},
-		{"known zero", func(_ *PullRequests, _ []Result) []Result { return namesPR(2) }, 1, 1, pointerTo(0), pointerTo(float64(0)), ""},
+		}, 1, 1, pointerTo(1), nil, reasonTooFewForAShare},
+		{"known zero", func(_ *PullRequests, _ []Result) []Result { return namesPR(2) }, 1, 1, pointerTo(0), nil, reasonTooFewForAShare},
 		{"no named PR", func(_ *PullRequests, _ []Result) []Result { return nil }, 0, 0, nil, nil, "no-named-merged-pull-requests"},
 		{"no merged PR", func(prs *PullRequests, results []Result) []Result {
 			for i := range prs.Requests {
@@ -112,7 +112,7 @@ func TestUnknownReviewPopulationsReportTheirCountsWithoutReducingTheDenominator(
 func TestReviewRatesRemainSnapshotsWhenAReviewWasSubmittedAfterMerge(t *testing.T) {
 	prs := reviewedPR(1, reviewEvent(1, "PRR_1", "changes_requested", hashOf("a"), epoch.Add(4*hour)))
 	got := ChangesOf(prs, namesPR(1), "gh").Rates[0]
-	if got.Value == nil || *got.Value != 1 || got.Eligible != 1 {
+	if got.Numerator == nil || *got.Numerator != 1 || got.Eligible != 1 {
 		t.Fatalf("a current review snapshot acquired a pre-merge filter: %+v", got)
 	}
 }
@@ -128,7 +128,7 @@ func TestDeliverySummaryOrderAndPRFactsCannotChangeSessionResults(t *testing.T) 
 	slices.Reverse(prs.Requests)
 	slices.Reverse(prs.Reviews)
 	second := ChangesOf(prs, results, "gh")
-	if !reflect.DeepEqual(first, second) || !reflect.DeepEqual(results, before) || Summarize(results) != summary {
+	if !reflect.DeepEqual(first, second) || !reflect.DeepEqual(results, before) || !reflect.DeepEqual(Summarize(results), summary) {
 		t.Fatal("delivery summary order or forge facts changed a session result")
 	}
 }

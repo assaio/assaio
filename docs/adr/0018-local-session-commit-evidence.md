@@ -9,6 +9,11 @@ commit a forge wrote by the time that means work, and a squash is never more tha
 landing. Amended (2026-09-30) by [ADR 0022](0022-pull-requests-through-gh.md): with `--github` a document is
 a snapshot of the forge and of this clone's reflog; the determinism above holds for the offline
 form.
+Amended (2026-12-24) by [ADR 0026](0026-configured-git-identity.md) to include the clone's
+`user.email` among the inputs to `session-commit/v4` offline and `session-commit/v5` with
+`--github` and to set aside commits written under another address when that identity is configured.
+A commit observation still carries no author, so overlapping users remain ambiguous without a
+configured identity.
 
 ## Context
 The git collector already emits content-free commit observations (ADR 0009), and the

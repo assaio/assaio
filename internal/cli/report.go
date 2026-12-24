@@ -103,7 +103,7 @@ func renderReport(cmd *cobra.Command, built []report.Row, format, by string, id 
 	switch format {
 	case "table":
 		if len(built) == 0 {
-			cmd.Println(emptyStoreHint(cmd, "No usage found."))
+			noteln(cmd, emptyStoreHint(cmd, "No usage found."))
 			return nil
 		}
 		if err := report.RenderTable(cmd.OutOrStdout(), report.CollapseForTable(built, by), by); err != nil {

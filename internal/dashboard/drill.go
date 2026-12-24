@@ -1,10 +1,13 @@
 package dashboard
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/assaio/assaio/internal/analyze"
+	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/pseudonym"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -12,11 +15,35 @@ import (
 // in the queried window, re-assayed on its own rows only, broken down by repository
 // subpath.
 type ProjectDrill struct {
-	Name     string
-	Lines    int64
-	Sessions int
-	Verdicts []analyze.Result
-	Subpaths []store.SubpathRow
+	Name  string
+	Lines int64
+	// LinesMeasured is false when none of the project's sources records a changed line, which
+	// makes Lines and every subpath's count an absence rather than a zero.
+	LinesMeasured bool
+	Sessions      int
+	Verdicts      []analyze.Result
+	Subpaths      []store.SubpathRow
+}
+
+// SubpathLinesMeasured reports whether a subpath's line count is a measurement: some source in it
+// records lines, and a 0 is printed only when every source in it does. Beside a source that records
+// none, a 0 cannot be told from an absence and is withheld.
+func SubpathLinesMeasured(r store.SubpathRow) bool {
+	recording, blind := 0, 0
+	for _, tool := range r.Tools {
+		if parser.RecordsLines(tool) {
+			recording++
+		} else {
+			blind++
+		}
+	}
+	return recording > 0 && (r.Lines != 0 || blind == 0)
+}
+
+// subpathLinesWithheld reports whether the table prints "—" for some subpath's lines, and so has to
+// say what that means beside a total that may be a number.
+func subpathLinesWithheld(rows []store.SubpathRow) bool {
+	return slices.ContainsFunc(rows, func(r store.SubpathRow) bool { return !SubpathLinesMeasured(r) })
 }
 
 // TopProject returns the project with the most AI-added lines in usage, or "" when usage
@@ -85,7 +112,8 @@ func buildDrill(in analyze.Input, subpaths []store.SubpathRow, anonymize bool) *
 	}
 	return &ProjectDrill{
 		Name: name, Lines: scoped.Totals.Lines, Sessions: len(scoped.Sessions),
-		Verdicts: verdicts, Subpaths: subpaths,
+		LinesMeasured: report.AnySourceAnswers(scoped.Usage, parser.SignalLinesAdded),
+		Verdicts:      verdicts, Subpaths: subpaths,
 	}
 }
 

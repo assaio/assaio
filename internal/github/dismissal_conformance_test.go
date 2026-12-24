@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,7 +115,7 @@ func TestB232CaptureManifestMatchesSourceBytes(t *testing.T) {
 	if err := json.Unmarshal(body, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest.Captures) != 11 || len(manifest.Queries) != 9 {
+	if len(manifest.Captures) != 13 || len(manifest.Queries) != 11 {
 		t.Fatal("finite source corpus lost a capture or query")
 	}
 	for _, d := range append(manifest.Captures, manifest.Queries...) {
@@ -122,5 +126,81 @@ func TestB232CaptureManifestMatchesSourceBytes(t *testing.T) {
 		if got := fmt.Sprintf("%x", sha256.Sum256(content)); got != d.SHA256 {
 			t.Fatalf("source bytes changed for %s: %s", d.File, got)
 		}
+	}
+}
+
+var (
+	keyWord         = regexp.MustCompile(`[A-Z]?[a-z]+|[A-Z]+`)
+	personOrContent = []string{"author", "actor", "login", "user", "name", "email", "body", "title", "message", "url"}
+)
+
+// forbiddenKeys returns the path of every key that holds a person or content word, so a compound
+// such as bodyText or avatarUrl counts. The one exemption is structural: under an introspection
+// list, name states a schema field and no value of any pull request.
+func forbiddenKeys(value any, path, list string) []string {
+	var found []string
+	switch v := value.(type) {
+	case map[string]any:
+		for key, child := range v {
+			at := path + "." + key
+			introspection := key == "name" && (list == "fields" || list == "enumValues")
+			for _, word := range keyWord.FindAllString(key, -1) {
+				if !introspection && slices.Contains(personOrContent, strings.ToLower(word)) {
+					found = append(found, at)
+					break
+				}
+			}
+			found = append(found, forbiddenKeys(child, at, key)...)
+		}
+	case []any:
+		for _, child := range v {
+			found = append(found, forbiddenKeys(child, path+"[]", list)...)
+		}
+	}
+	return found
+}
+
+func TestB232CapturesHoldNoPersonOrContentField(t *testing.T) {
+	files, err := filepath.Glob("testdata/b232/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no capture to check: %v", err)
+	}
+	for _, file := range files {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			body, err := os.ReadFile(file) //nolint:gosec // a fixed testdata path from this test's own glob
+			if err != nil {
+				t.Fatal(err)
+			}
+			var value any
+			if err := json.Unmarshal(body, &value); err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range forbiddenKeys(value, "", "") {
+				t.Errorf("capture holds a person or content field at %s", path)
+			}
+		})
+	}
+}
+
+func TestPersonAndContentKeysAreFoundAtAnyDepth(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		want       int
+	}{
+		{"nested in lists", `{"nodes":[{"review":{"author":{"login":"x"}}}]}`, 2},
+		{"compound", `{"bodyText":"x","avatarUrl":"x","headRefName":"x","dismissalMessage":"x","messageHeadline":"x"}`, 5},
+		{"named entity", `{"data":{"repository":{"name":"x"}}}`, 1},
+		{"schema field", `{"fields":[{"name":"author"}],"enumValues":[{"name":"x"}]}`, 0},
+		{"content beside a schema field", `{"fields":[{"name":"x","body":"x"}]}`, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var value any
+			if err := json.Unmarshal([]byte(tt.body), &value); err != nil {
+				t.Fatal(err)
+			}
+			if got := forbiddenKeys(value, "", ""); len(got) != tt.want {
+				t.Fatalf("found %v, want %d", got, tt.want)
+			}
+		})
 	}
 }

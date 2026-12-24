@@ -1,0 +1,5 @@
+query($q:String!,$c:String){
+  rateLimit{cost remaining}
+  search(type:ISSUE, first:50, query:$q, after:$c){ pageInfo{hasNextPage endCursor}
+    nodes{ ... on PullRequest{ number timelineItems(last:100,itemTypes:[REVIEW_DISMISSED_EVENT]){ filteredCount pageCount nodes{ ... on ReviewDismissedEvent{ createdAt previousReviewState review{ id commit{ oid } } } } } } } }
+}

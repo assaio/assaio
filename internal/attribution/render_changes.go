@@ -9,8 +9,9 @@ import (
 
 // renderChanges states what the pull-request read covered, what it added to the candidates, and
 // every count behind an absence, so a candidate in no commit list read is never read as one that
-// was never in a pull request, and a v3 coverage figure is never set beside a v2 one.
-func renderChanges(w io.Writer, c *Changes, since time.Time) error {
+// was never in a pull request. identityBasis names the setting two comparable documents share; it is
+// one word for every clone, so it does not make documents of two clones comparable.
+func renderChanges(w io.Writer, c *Changes, since time.Time, identityBasis string) error {
 	if c == nil {
 		return nil
 	}
@@ -25,11 +26,11 @@ func renderChanges(w io.Writer, c *Changes, since time.Time) error {
 			"  listed commits: %d made here, added as candidates · %d in no HEAD reflog here "+
 			"(fetched, only checked out, made in a removed worktree, or expired) · %d not local · "+
 			"%d unreadable · %d made before the window\n"+
-			"  Coverage above counts the %d listed commit(s) made here; compare it only with another %s document.\n",
+			"  Coverage above counts %d commit(s) made in this clone and listed in pull requests. You can compare it only with another %s document from this same clone and identity setting (%s).\n",
 		c.Source, c.ObservedAt.Format(time.RFC3339), c.ReadBackTo.Format(time.RFC3339), bound, c.PullRequestsRead,
 		c.PullRequestsNamed, c.PullRequestsUnmatched, c.CommitListsCut, c.SessionsInOneChange, c.SessionsAcrossChanges,
 		c.ListedMadeHere, c.ListedNotInReflog, c.ListedNotLocal, c.ListedUnreadable, c.ListedBeforeWindow,
-		c.ListedMadeHere, AlgorithmChanges)
+		c.ListedMadeHere, AlgorithmChanges, identityBasis)
 	if err != nil {
 		return err
 	}

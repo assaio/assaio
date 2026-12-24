@@ -7,8 +7,17 @@ import (
 	"github.com/assaio/assaio/internal/layer"
 )
 
-// PRRate counts PRs once within a declared population. A nil numerator or value withholds
-// the calculation; Eligible never silently replaces the full Denominator.
+// minShareObservations is the fewest observations a share is stated over. It is assaio's own line,
+// not a published threshold: below it a single pull request moves the share by 25 points or more,
+// so the counts stand alone.
+const minShareObservations = 5
+
+// reasonTooFewForAShare is why a rate with a known numerator has no value.
+const reasonTooFewForAShare = "too-few-observations-for-a-share"
+
+// PRRate counts PRs once within a declared population. A nil numerator withholds the calculation; a
+// nil value beside a numerator withholds only the share. Confidence is in the count, not the share.
+// Eligible never silently replaces the full Denominator.
 type PRRate struct {
 	ID          string          `json:"id"`
 	Scope       string          `json:"scope"`
@@ -143,8 +152,13 @@ func deliveryRates(linked []LinkedPullRequest) []PRRate {
 			review.Reason = review.Gaps[0].Reason
 		}
 	default:
+		review.Numerator, review.Confidence = &numerator, confidenceHigh
+		if review.Denominator < minShareObservations {
+			review.Reason = reasonTooFewForAShare
+			break
+		}
 		value := float64(numerator) / float64(review.Denominator)
-		review.Numerator, review.Value, review.Confidence = &numerator, &value, confidenceHigh
+		review.Value = &value
 	}
 	return []PRRate{review, ci}
 }

@@ -18,12 +18,12 @@ var rules = []rule{
 		sub: outputSub,
 	},
 	{
-		family: "scale", threshold: 20,
+		family: "scale", threshold: 20, sessions: true,
 		at: func(f *facts) num { return f.sessionsPerDay },
 		line: func(f *facts) string {
-			return humanize.Int(f.sessions) + " sessions. " + f.sessionsPerDay.text() + " a day."
+			return sessionCount(f) + ". " + f.sessionsPerDay.text() + " a day, on the days they ran."
 		},
-		sub: scaleSub,
+		sub: everySessionSub,
 	},
 	{
 		family: "scale", threshold: 50_000,
@@ -37,19 +37,22 @@ var rules = []rule{
 		family: "scale", threshold: 20_000,
 		at: func(f *facts) num { return num{v: float64(f.toolCalls), ok: f.toolCalls > 0} },
 		line: func(f *facts) string {
-			return humanize.Int(f.toolCalls) + " tool calls. I approved almost all of them."
+			return humanize.Int(f.toolCalls) + " tool calls in this window."
 		},
 		sub: func(f *facts) string {
-			return "I declined " + humanize.Int(f.rejections) + ", among the calls whose source records a refusal."
+			if !f.rejections.ok {
+				return scaleSub(f)
+			}
+			return "I declined " + f.rejections.text() + ", among the calls whose source records a refusal."
 		},
 	},
 	{
-		family: "counterintuition", threshold: 70,
+		family: "counterintuition", threshold: 70, sessions: true,
 		at: func(f *facts) num { return f.conversational },
 		line: func(f *facts) string {
-			return f.conversational.text() + " of my AI sessions never touched a file."
+			return f.conversational.text() + " of my " + f.scope.Noun() + " recorded no file edit."
 		},
-		sub: scaleSub,
+		sub: everySessionSub,
 	},
 	{
 		family: "counterintuition", threshold: 40,
@@ -63,7 +66,7 @@ var rules = []rule{
 		family: "counterintuition", threshold: 10,
 		at: func(f *facts) num { return f.delegation },
 		line: func(f *facts) string {
-			return f.delegation.text() + " of my work ran inside sub-agents I never watched."
+			return f.delegation.text() + " of my tokens were used inside sub-agents."
 		},
 		sub: scaleSub,
 	},
@@ -82,26 +85,32 @@ var rules = []rule{
 		sub: moneySub,
 	},
 	{
-		family: "money", threshold: 1,
-		at: func(f *facts) num { return num{v: planMultiple(f), ok: f.planCost > 0 && f.multiple != ""} },
-		line: func(f *facts) string {
-			return fmt.Sprintf("A $%.0f/mo plan returned %s at API prices.", f.planCost, f.multiple)
-		},
-		sub: moneySub,
-	},
-	{
-		family: "human", threshold: 45,
+		family: "human", threshold: 45, sessions: true,
 		at: func(f *facts) num { return f.offHours },
 		line: func(f *facts) string {
-			return f.offHours.text() + " of this happened outside working hours."
+			return f.offHours.text() + " of my " + f.scope.Noun() + " started " + offHoursBand() + "."
 		},
-		sub: func(f *facts) string { return f.weekend.text() + " of it was weekends." },
+		sub: func(f *facts) string {
+			if !f.weekend.ok {
+				return everySessionSub(f)
+			}
+			return f.weekend.text() + " of the same sessions started on a weekend."
+		},
 	},
 	{
-		family: "human", threshold: 20,
-		at:   func(f *facts) num { return f.weekend },
-		line: func(f *facts) string { return f.weekend.text() + " of it was weekends." },
-		sub:  func(f *facts) string { return "Longest focused session: " + f.focusedP95 + "." },
+		// Starts spread evenly over whole weeks put two sevenths of them on a weekend, which is
+		// under this bar. A window that is not whole weeks can hold a larger share of weekend.
+		family: "human", threshold: 40, sessions: true,
+		at: func(f *facts) num { return f.weekend },
+		line: func(f *facts) string {
+			return f.weekend.text() + " of my " + f.scope.Noun() + " started on a weekend."
+		},
+		sub: func(f *facts) string {
+			if line := focusedLine(f); line != "" {
+				return line
+			}
+			return everySessionSub(f)
+		},
 	},
 	{
 		family: "self-critical", threshold: 3,
@@ -119,8 +128,8 @@ var rules = []rule{
 	},
 	{
 		family: "self-critical", threshold: 100,
-		at:   func(f *facts) num { return num{v: float64(f.rejections), ok: f.rejections > 0} },
-		line: func(f *facts) string { return "I said no " + humanize.Int(f.rejections) + " times." },
+		at:   func(f *facts) num { return f.rejections },
+		line: func(f *facts) string { return "I said no " + f.rejections.text() + " times." },
 		sub:  scaleSub,
 	},
 	{

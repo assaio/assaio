@@ -47,7 +47,7 @@ func runStatusline(cmd *cobra.Command) error {
 	if err != nil {
 		return nil
 	}
-	cmd.Println(line)
+	outln(cmd, line)
 	return nil
 }
 
@@ -85,14 +85,15 @@ func statuslineText(cmd *cobra.Command, now time.Time) (string, error) {
 		return "", err
 	}
 	age := statuslineAge(cmd.Context(), st, now, &l)
-	if today.tokens == 0 && today.lines == 0 {
+	if today.rows == 0 {
 		return segments(l.StatuslinePrefix, l.StatuslineNothingToday, age), nil
 	}
 
-	parts := []string{
-		l.StatuslinePrefix,
-		humanize.Count(today.tokens) + " " + l.StatuslineTokens,
+	tokens := "—"
+	if today.tokenCapable {
+		tokens = humanize.Count(today.tokens)
 	}
+	parts := []string{l.StatuslinePrefix, tokens + " " + l.StatuslineTokens}
 	// A source that records no changed line has no line figure, and humanize.Count(0) is "0".
 	// One line has no room for the sentence, so the segment is dropped (ADR 0011).
 	if today.lineCapable {
@@ -104,15 +105,17 @@ func statuslineText(cmd *cobra.Command, now time.Time) (string, error) {
 	return segments(append(parts, age)...), nil
 }
 
-// dayTotals is one window rolled up to what the line shows. lineCapable reports whether any
-// row came from a source that records changed lines at all, which is what separates a real
-// zero from a silence.
+// dayTotals is one window rolled up to what the line shows. lineCapable and tokenCapable report
+// whether any row came from a source that records changed lines, or tokens, at all, which is what
+// separates a real zero from a silence; rows is what separates either from a window with no usage.
 type dayTotals struct {
 	tokens, lines  int64
 	cost           float64
 	hasUnpriced    bool
 	unpricedTokens int64
 	lineCapable    bool
+	tokenCapable   bool
+	rows           int
 }
 
 // statuslineDay rolls up every record at or after start. It prices through report.Build
@@ -130,11 +133,12 @@ func statuslineDay(ctx context.Context, st *store.Store, start time.Time) (dayTo
 	totals := sumCheckTotals(report.Build(rows, table))
 	out := dayTotals{
 		tokens: totals.Tokens, cost: totals.Cost,
-		hasUnpriced: totals.HasUnpriced(), unpricedTokens: totals.UnpricedTokens,
+		hasUnpriced: totals.HasUnpriced(), unpricedTokens: totals.UnpricedTokens, rows: len(rows),
 	}
 	for i := range rows {
 		out.lines += rows[i].LinesAdded
 		out.lineCapable = out.lineCapable || parser.HasLineOutput(rows[i].Tool)
+		out.tokenCapable = out.tokenCapable || parser.Answers(rows[i].Tool, parser.SignalTokensTotal)
 	}
 	return out, nil
 }

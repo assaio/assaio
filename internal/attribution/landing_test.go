@@ -66,7 +66,7 @@ func TestLandingRules(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := Match([]Session{session}, []event.Event{tt.commit}, nil, epoch.Add(10*day))[0]
+			r := Match([]Session{session}, []event.Event{tt.commit}, nil, epoch.Add(10*day), Authorship{})[0]
 			if r.Status != statusMatched || r.Method != tt.method || r.Confidence != tt.confidence {
 				t.Fatalf("result = %s/%s/%s, want matched/%s/%s", r.Status, r.Method, r.Confidence, tt.method, tt.confidence)
 			}
@@ -111,7 +111,7 @@ func TestWhyALandingLeavesASessionUnmatched(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := Match([]Session{session}, []event.Event{tt.commit}, nil, epoch.Add(10*day))[0]
+			r := Match([]Session{session}, []event.Event{tt.commit}, nil, epoch.Add(10*day), Authorship{})[0]
 			if r.Status != statusUnmatched || r.Confidence != confidenceInsufficient || r.Reason != tt.reason {
 				t.Fatalf("result = %s/%s reason %q, want unmatched/insufficient reason %q",
 					r.Status, r.Confidence, r.Reason, tt.reason)
@@ -127,7 +127,7 @@ func TestAnAmendReachesBothSessions(t *testing.T) {
 	amender := Session{ID: "a", Project: "repo", StartedAt: epoch.Add(3 * day), EndedAt: epoch.Add(3*day + hour)}
 	c := commitEvent("c1", epoch.Add(3*day+10*time.Minute))
 	c.Payload = event.Commit{Parents: 1, AuthoredAt: epoch.Add(30 * time.Minute)}
-	for _, r := range Match([]Session{writer, amender}, []event.Event{c}, nil, epoch.Add(10*day)) {
+	for _, r := range Match([]Session{writer, amender}, []event.Event{c}, nil, epoch.Add(10*day), Authorship{}) {
 		if r.Status != statusMatched || r.Confidence != confidenceMedium || len(r.Candidates) != 1 {
 			t.Errorf("session %s = %s/%s with %d candidate(s), want a medium match on c1",
 				r.Session.ID, r.Status, r.Confidence, len(r.Candidates))

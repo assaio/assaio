@@ -1,7 +1,8 @@
 # 25. Bounded raw GitHub review-dismissal observations
 
 ## Status
-Accepted (2026-10-10)
+Accepted (2026-10-10). Amended (2026-12-24) to record real captures of the three dismissal cases
+listed as missing in Consequences, with no change to the decision (see the continuation below).
 
 ## Context
 Current review states cannot recover a dismissed review's earlier state. A finite real source
@@ -75,3 +76,24 @@ existing bounded-history decision remains in force.
 Reverting the one additive feature PR reverses this addition without a migration. Published tags
 and shipped historical records remain immutable. See [ADR 0024](0024-bounded-github-history.md),
 [the evidence guide](../evidence.md) and [compatibility](../compatibility.md).
+
+## Continuation (2026-12-24)
+The capture from 2026-12-23T23:50:49Z to 2026-12-23T23:50:54Z used the shipped last-100
+projection in `internal/github/testdata/b232/production-dismissals-2.graphql` and
+`production-dismissals-2.json`. Nine public pull requests in six repositories were chosen for
+their dismissal cases. `sampling-counts.json` covers 7,858 pull requests in 44 repositories,
+ordered by most comments. The search was finite and non-random and supports no rate.
+
+The only previous states seen were APPROVED and CHANGES_REQUESTED. Three pull requests showed
+only CHANGES_REQUESTED, three more had null reviews, two had 1,240 and 412 selected dismissals,
+and one more had a review with a null commit. Both large populations reported truncation. Events
+before the last 100 remain unreadable. Every event passed validation without a reader change.
+A null review leaves its id, commit and submission time absent. A null commit leaves only the
+commit absent.
+
+This supersedes only the sentence in Consequences calling three cases corpus gaps. It closes the
+real-case requirement of B232's first gate and narrows coverage and positive, negative and unknown
+conformance gaps for dismissals alone. Individual dismissals leave authoritative transitions and
+round boundaries open. No source states a round boundary. No rounds, rate or restored snapshot
+are added. The complete workflow source, authoritative read-side applied merge method and
+content-free original/revert relation remain open.

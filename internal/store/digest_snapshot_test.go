@@ -130,3 +130,46 @@ func TestTheBoundIsPerWindow(t *testing.T) {
 		t.Errorf("the 30d basis was evicted by 7d runs (ok=%v)", ok)
 	}
 }
+
+// taken_at alone is the table's key, so two windows saved in one second -- a cron job running both
+// digests -- contend for one row.
+func TestWindowsSavedInTheSameSecondKeepTheirOwnBasis(t *testing.T) {
+	at := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
+	type save struct{ window, payload string }
+	tests := []struct {
+		name  string
+		saves []save
+		want  map[string]string
+		rows  int
+	}{
+		{"two windows", []save{{"7d", "a"}, {"30d", "b"}}, map[string]string{"7d": "a", "30d": "b"}, 2},
+		{"three windows", []save{{"7d", "a"}, {"30d", "b"}, {"90d", "c"}}, map[string]string{"7d": "a", "30d": "b", "90d": "c"}, 3},
+		{"one window saved twice replaces itself", []save{{"7d", "a"}, {"7d", "b"}}, map[string]string{"7d": "b"}, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, ctx := newStore(t), context.Background()
+			for _, sv := range tt.saves {
+				if err := s.SaveDigestSnapshot(ctx, &DigestSnapshot{TakenAt: at, Window: sv.window, Payload: []byte(sv.payload)}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for window, want := range tt.want {
+				got, ok, err := s.PreviousDigestSnapshot(ctx, at.AddDate(0, 0, 7), window)
+				if err != nil || !ok || string(got.Payload) != want {
+					t.Errorf("%s basis = (%q, %v, %v), want %q", window, got.Payload, ok, err, want)
+				}
+				if got.Window != window {
+					t.Errorf("window = %q, want %q", got.Window, window)
+				}
+			}
+			var rows int
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM digest_snapshot`).Scan(&rows); err != nil {
+				t.Fatal(err)
+			}
+			if rows != tt.rows {
+				t.Errorf("rows = %d, want %d", rows, tt.rows)
+			}
+		})
+	}
+}

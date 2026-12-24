@@ -34,6 +34,8 @@ var shippedMigrations = map[string]string{
 	"0013_project_conflict.sql":       "d40e44cf6d847cff77b4e3016ec86c7f2eaa977382ef9b2dd07214f258c995a5",
 	"0014_repository_identity.sql":    "d2493110363a19df92bacce5856228eea2f2971918399c2038719e5a25dca6e4",
 	"0015_sync_protocol.sql":          "197ef98eb635e488f1ba689ae0326c46d0aa9b032d3af2f9ae4a2523fa9c4385",
+	"0016_covered_subagent.sql":       "771c83fed3d822ab5577d57261bd5c9d351a01a2deb64856db0cc93f255070ad",
+	"0017_single_compaction_step.sql": "b22da6de44019cb0534cdb008f0d107a1cfebb44386323ce70ee87962461c790",
 }
 
 // TestShippedMigrationsAreImmutableInNameAndContent is the guard RELEASING.md's hard rule never

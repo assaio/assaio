@@ -67,9 +67,7 @@ func (burnValidator) Analyze(in Input) Result {
 	sufficient := len(days) >= burnMinDays
 	spikes := burnSpikes(days, median)
 	steady := sufficient && len(spikes) == 0
-	// The floor is one typical day of this window: a week that burned less than a single
-	// ordinary day holds too little for its direction to mean anything.
-	tr := readTrend(&in, tokensTrend, median)
+	tr := readTokensTrend(&in)
 
 	r.Read = burnRead(sufficient, steady)
 	r.Purity = burnPurity(sufficient, len(spikes), len(days))

@@ -729,7 +729,7 @@
     {
       "name": "model-right-sizing",
       "title": "Model Right-Sizing",
-      "describe": "Turns on a premium model that produced very little output -- small tasks a cheaper, faster model might handle just as well.",
+      "describe": "Premium-model turns with no tool calls and fewer than 300 output tokens -- candidates to review for a cheaper or faster model.",
       "layer": "activity",
       "scope": "window"
     },
@@ -757,14 +757,14 @@
     {
       "name": "rhythm",
       "title": "Work Rhythm",
-      "describe": "When AI sessions run -- the off-hours and weekend share -- and how long the longest focused sessions last.",
+      "describe": "Work Rhythm shows off-hours and weekend starts and the 95th percentile of focused time -- 95% of sessions with recorded focused time were at or below that duration.",
       "layer": "activity",
       "scope": "project"
     },
     {
       "name": "session-taxonomy",
       "title": "Session Taxonomy",
-      "describe": "What kind of work sessions are: conversational (no edits), light-edit, or heavy-edit, and how the mix splits.",
+      "describe": "Shows session shares by recorded file edits for sources that count them -- conversational (0), light-edit (1 to 10), heavy-edit (over 10).",
       "layer": "activity",
       "scope": "project"
     },
@@ -778,7 +778,7 @@
     {
       "name": "subscription-fit",
       "title": "Subscription Fit",
-      "describe": "Whether a flat monthly plan (Claude Max/Pro, ChatGPT Plus/Pro) pays off vs API pay-as-you-go, from your configured plan cost.",
+      "describe": "This compares the estimated cost of 30 calendar days of usage at public API prices with the monthly plan price you configured.",
       "layer": "activity",
       "scope": "window"
     },
@@ -792,7 +792,7 @@
     {
       "name": "turn-efficiency",
       "title": "Turn Efficiency",
-      "describe": "Getting more per prompt: one-shot rate, median turns per code-producing session, and output tokens per turn.",
+      "describe": "For code-producing sessions (at least one recorded file edit), shows the one-shot rate (share with at most 2 turns in all), median turns per session and median output tokens per turn.",
       "layer": "activity",
       "scope": "project"
     }
@@ -856,7 +856,7 @@
           "name": "full",
           "type": "bool",
           "default": "false",
-          "usage": "re-parse every input, ignoring stored ingest state"
+          "usage": "re-read every input, including those already read"
         }
       ]
     },
@@ -1121,6 +1121,12 @@
           "usage": "also read the repository's pull requests through your own gh (a network request to GitHub)"
         },
         {
+          "name": "no-identity",
+          "type": "bool",
+          "default": "false",
+          "usage": "do not compare commit authors with this clone's git user.email"
+        },
+        {
           "name": "repo",
           "type": "string",
           "default": ".",
@@ -1139,6 +1145,37 @@
       "short": "Print a metric's long-form page: what it measures, how to read it, what to do about it",
       "hidden": false,
       "flags": []
+    },
+    {
+      "path": "export",
+      "short": "Write a window's stored records as a versioned NDJSON snapshot",
+      "hidden": false,
+      "flags": [
+        {
+          "name": "db",
+          "type": "string",
+          "default": "",
+          "usage": "override the store path"
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "default": "",
+          "usage": "replace this file in one step instead of writing to stdout"
+        },
+        {
+          "name": "since",
+          "type": "string",
+          "default": "30d",
+          "usage": "time window, e.g. 7d"
+        },
+        {
+          "name": "steps",
+          "type": "bool",
+          "default": "false",
+          "usage": "include one line per stored step"
+        }
+      ]
     },
     {
       "path": "init",

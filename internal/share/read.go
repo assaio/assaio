@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/assaio/assaio/internal/humanize"
+	"github.com/assaio/assaio/internal/parser"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -20,14 +22,18 @@ func distinctTools(rows []store.UsageRow) int {
 	return len(seen)
 }
 
-// rejectionCount is how many tool calls a human declined across the window: the one
-// figure on the card that counts what the person did rather than what the agent did.
-func rejectionCount(rows []store.UsageRow) int64 {
-	var n int64
-	for i := range rows {
-		n += rows[i].Rejected
+// declinedCalls is how many tool calls a human declined across the window, absent when no source
+// in it records a refusal. Nothing records an approval, so no copy may infer one from this.
+func declinedCalls(rows []store.UsageRow) num {
+	recording := report.UsageAnswering(rows, parser.SignalRejectedCount)
+	if len(recording) == 0 {
+		return num{}
 	}
-	return n
+	var n int64
+	for i := range recording {
+		n += recording[i].Rejected
+	}
+	return num{v: float64(n), ok: true, s: humanize.Int(n)}
 }
 
 // commandShare is the share of classified tool calls that ran a command, over the same
@@ -52,23 +58,12 @@ func commandShare(rows []store.UsageRow) num {
 }
 
 // parseNum reads a plain decimal a validator published ("97.0"), returning not-ok for
-// anything else so a caller omits what rested on it rather than substituting a zero.
+// anything else so a caller omits what rested on it rather than substituting a zero. It keeps the
+// published string as the form any copy renders.
 func parseNum(s string) num {
 	v, err := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(s, ",", "")), 64)
 	if err != nil {
 		return num{}
 	}
-	return num{v: v, ok: true}
-}
-
-// parseLeadingPercent reads the percentage a note opens with ("24% on weekends"), keeping
-// the published token as the form any copy renders.
-func parseLeadingPercent(note string) num {
-	fields := strings.Fields(strings.TrimSpace(note))
-	if len(fields) == 0 {
-		return num{}
-	}
-	got := parseNum(strings.TrimSuffix(fields[0], "%"))
-	got.s = fields[0]
-	return got
+	return num{v: v, ok: true, s: strings.TrimSpace(s)}
 }

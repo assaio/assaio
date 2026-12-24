@@ -61,7 +61,7 @@ func runDashboard(cmd *cobra.Command, since, output *string) error {
 		return err
 	}
 	if n == 0 {
-		cmd.Println(emptyStoreHint(cmd, "No usage yet; writing an empty dashboard."))
+		noteln(cmd, emptyStoreHint(cmd, "No usage yet; writing an empty dashboard."))
 	}
 
 	in, err := buildAnalyzeInput(cmd, st, start)
@@ -78,7 +78,7 @@ func runDashboard(cmd *cobra.Command, since, output *string) error {
 	if err := writeDashboardFile(*output, &data); err != nil {
 		return err
 	}
-	cmd.Println(dashboardWroteLine(*output, *since, doAnonymize))
+	outln(cmd, dashboardWroteLine(*output, *since, doAnonymize))
 	return nil
 }
 

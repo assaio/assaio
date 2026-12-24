@@ -15,7 +15,7 @@ func TestMatchPassesEveryConformanceScenario(t *testing.T) {
 	for _, scenario := range Corpus() {
 		t.Run(scenario.Name, func(t *testing.T) {
 			fixture := buildOrSkip(t, &scenario)
-			results := Match(fixtureSessions(&fixture), fixture.Commits, fixture.Confirmed, epoch.Add(7*day))
+			results := Match(fixtureSessions(&fixture), fixture.Commits, fixture.Confirmed, epoch.Add(7*day), fixture.Authorship)
 			if fixture.Changes != nil {
 				LinkChanges(results, fixture.Commits, fixture.Changes)
 			}
@@ -32,10 +32,10 @@ func TestMatchIsStableAcrossInputOrderAndReplay(t *testing.T) {
 		commitEvent("b", epoch.Add(hour+time.Minute)),
 		commitEvent("a", epoch.Add(hour+time.Minute)),
 	}
-	want := Match([]Session{session}, commits, nil, epoch.Add(day))
+	want := Match([]Session{session}, commits, nil, epoch.Add(day), Authorship{})
 	slices.Reverse(commits)
 	for i := range 2 {
-		got := Match([]Session{session}, commits, nil, epoch.Add(day))
+		got := Match([]Session{session}, commits, nil, epoch.Add(day), Authorship{})
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("replay %d changed result:\n got %#v\nwant %#v", i, got, want)
 		}
@@ -48,7 +48,7 @@ func TestMatchIncludesTheFollowingWindowBoundary(t *testing.T) {
 	results := Match([]Session{session}, []event.Event{
 		commitEvent("inside", boundary),
 		commitEvent("outside", boundary.Add(time.Second)),
-	}, nil, boundary.Add(time.Hour))
+	}, nil, boundary.Add(time.Hour), Authorship{})
 	if got := candidateIDs(results[0].Candidates); !slices.Equal(got, []string{"inside"}) {
 		t.Fatalf("boundary candidates = %v, want [inside]", got)
 	}
@@ -60,7 +60,7 @@ func TestMatchKeepsAlternativesBehindAConfirmation(t *testing.T) {
 		commitEvent("a", epoch.Add(hour+time.Minute)),
 		commitEvent("b", epoch.Add(hour+2*time.Minute)),
 	}
-	result := Match([]Session{session}, commits, map[string]string{"s1": "b"}, epoch.Add(day))[0]
+	result := Match([]Session{session}, commits, map[string]string{"s1": "b"}, epoch.Add(day), Authorship{})[0]
 	if result.Method != methodConfirmed || result.Provenance != event.Manual || result.Ambiguous {
 		t.Fatalf("confirmed result = %#v", result)
 	}
@@ -85,7 +85,7 @@ func TestMatchAbstainsWithSpecificReasons(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result := Match([]Session{test.session}, nil, nil, now)[0]
+			result := Match([]Session{test.session}, nil, nil, now, Authorship{})[0]
 			if result.Status != statusUnmatched || result.Confidence != confidenceInsufficient || result.Reason != test.reason {
 				t.Fatalf("result = %#v, want unmatched reason %q", result, test.reason)
 			}
@@ -97,7 +97,7 @@ func TestResultJSONHasNoContentOrPersonSurface(t *testing.T) {
 	session := Session{ID: "s1", Project: "repo", Tool: "claude-code", StartedAt: epoch, EndedAt: epoch.Add(hour)}
 	data, err := json.Marshal(Match([]Session{session}, []event.Event{
 		commitEvent("abc", epoch.Add(time.Minute)),
-	}, nil, epoch.Add(day)))
+	}, nil, epoch.Add(day), Authorship{}))
 	if err != nil {
 		t.Fatal(err)
 	}

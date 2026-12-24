@@ -88,3 +88,73 @@ func TestStatusDashboardWithData(t *testing.T) {
 		}
 	}
 }
+
+// TestStatusReadsSessionsOverTheScopeAnalyzeUses: a scripted one-shot run has no second turn and
+// no edit, so it may not enter a session figure, and the line says how much was left out.
+func TestStatusReadsSessionsOverTheScopeAnalyzeUses(t *testing.T) {
+	now := time.Now().UTC()
+	turn := func(key, session, entrypoint string) usage.Record {
+		return usage.Record{
+			Tool: "claude-code", SessionID: session, Timestamp: now, Model: "claude-opus-4-5", Entrypoint: entrypoint,
+			InputTokens: 10, OutputTokens: 5, Project: "web", DedupeKey: key, Edits: 1, Granularity: "turn",
+		}
+	}
+	scripted := []usage.Record{turn("a", "sdk1", "sdk-py"), turn("b", "sdk2", "sdk-py"), turn("c", "ide", "vscode")}
+	for _, tc := range []struct {
+		name         string
+		records      []usage.Record
+		want, absent []string
+	}{
+		{
+			"terminal beside scripted",
+			append([]usage.Record{turn("1", "person", "cli"), turn("2", "person", "cli"), turn("3", "person", "cli")}, scripted...),
+			[]string{"1 terminal sessions · median 3 turns", "1 of 4 in this window. That leaves out 3 (75%)", "2 started by a script or an SDK caller", `1 with a start this build does not recognize`, `"vscode"`},
+			[]string{"4 sessions"},
+		},
+		{
+			"nothing in scope", scripted,
+			[]string{"— Scope of the session figures", "0 of 3 in this window. That leaves out 3 (100%)"},
+			[]string{"No sessions in this window", "median"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			dbPath, err := paths.DBPath()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := ensureParent(dbPath); err != nil {
+				t.Fatal(err)
+			}
+			st, err := store.Open(dbPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.Insert(context.Background(), tc.records); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.Close(); err != nil {
+				t.Fatal(err)
+			}
+			root := NewRootCmd()
+			var out bytes.Buffer
+			root.SetOut(&out)
+			root.SetErr(&out)
+			root.SetArgs([]string{"status"})
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("status misses %q:\n%s", want, out.String())
+				}
+			}
+			for _, absent := range tc.absent {
+				if strings.Contains(out.String(), absent) {
+					t.Errorf("status says %q:\n%s", absent, out.String())
+				}
+			}
+		})
+	}
+}

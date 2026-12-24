@@ -36,22 +36,24 @@ func (cacheValidator) Analyze(in Input) Result {
 
 	r.restsOn(activeDays(&in), "active days")
 	reuse := t.CacheEfficiency // CacheRead / (CacheRead + Input)
+	writes := readCacheWrites(&in)
 
 	r.Read = reportedRead
 	r.Purity = neutralPurity
 	r.Figures = []Figure{
 		{Label: "cache-read share", Value: humanize.Percent(reuse), Note: "of billed input"},
 		{Label: "cache reads", Value: humanize.Count(t.CacheRead)},
-		{Label: "cache writes", Value: humanize.Count(t.CacheWrite), Note: cacheWriteNote(t.CacheRead, t.CacheWrite)},
+		writes.figure(),
 		longTierFigure(&in),
 		missCauseFigure(&in),
 	}
-	r.Takeaway = cacheTakeaway(reuse, t.CacheRead, t.CacheWrite)
+	r.Takeaway = cacheTakeaway(reuse, writes.outweighReads())
 	r.Caveats = []string{
 		"High reuse is cheaper, not better work -- a large one-shot task legitimately shows low reuse.",
 		unsourcedLine("a cache-read share", "A per-model break-even, once assaio prices what each write bought against what it saved,"),
 		"Reuse is measured at day grain, so a write and a read on the same day count together whatever the gap between them was.",
 	}
+	r.Caveats = append(r.Caveats, writes.caveats()...)
 	if !answersCacheDetail(&in) {
 		r.Caveats = append(r.Caveats,
 			"No source in this window states the lifetime a write bought or why a miss happened, so both figures read as absent, not zero.")
@@ -120,19 +122,10 @@ func answersCacheDetail(in *Input) bool {
 		len(report.UsageAnswering(in.Usage, parser.SignalCacheMissReason)) > 0
 }
 
-func cacheTakeaway(reuse float64, read, write int64) string {
+func cacheTakeaway(reuse float64, writtenMoreThanRead bool) string {
 	head := humanize.Percent(reuse) + " of billed input was served from cache. "
-	if write > 0 && read < write {
+	if writtenMoreThanRead {
 		return head + "Cache is written more than it is reused, which is what short or churning sessions look like -- context paid for and never read back. Whether that is worth changing depends on the work: a large one-shot task legitimately reuses nothing."
 	}
 	return head + "A high share is cheaper input, not better work, and a low one is what one-shot or exploratory work looks like -- so this is a cost figure to watch over time, not a grade."
-}
-
-// cacheWriteNote flags cache writes that outweigh reads: paying to cache context that is
-// not (yet) being read back.
-func cacheWriteNote(read, write int64) string {
-	if write > 0 && read < write {
-		return "written more than reused"
-	}
-	return ""
 }

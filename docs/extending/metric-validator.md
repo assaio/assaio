@@ -28,6 +28,7 @@ metric is yours alone.
 
 ```go
 type Input struct {
+	WindowStart     time.Time
 	Usage           []store.UsageRow
 	Sessions        []store.SessionRow
 	Prices          pricing.Table
@@ -41,8 +42,11 @@ type Input struct {
 	Skills          []store.AttributionRow
 	Agents          []store.AttributionRow
 	TurnSizing      []store.ModelTurns
+	CacheMisses     []store.CacheMissRow
 	Trace           trace.Set
 	HistoryStart    time.Time
+	Ingested        time.Time
+	ParsedBy        string
 }
 ```
 
@@ -55,7 +59,7 @@ server](team-server.md)).
 |-------|------|------------|
 | `Usage` | `[]store.UsageRow` | The window's usage, **pre-aggregated** by `(day, tool, model, project, entrypoint, member)` — one row per combination, tokens and activity counts summed (`internal/store/store.go`'s `Usage` query). Not one row per raw event: there is no per-record or per-file detail left at this point (see the [say-so-when-approximating](../extending.md#honesty-constraints-for-every-extension) rule). Each row carries `Day` (`"YYYY-MM-DD"`), `Tool`, `Model`, `Project`, `Entrypoint`, `Member`; token fields `In, Out, CacheRead, CacheWrite, Reasoning`; and activity fields `LinesAdded, LinesRemoved, Edits, ToolCalls, Rejected, Compactions, ReworkLines` (see the [`usage.Record` contract](data-source.md#the-usagerecord-contract) for what each counts). It also carries the tool-call purpose split `ToolReads, ToolSearches, ToolCommands, ToolWrites, ToolOther` — which sums to `ToolCalls` for tools that name their tool calls and is all-zero for tools that do not — and `ToolErrors`, calls that came back an error. **Every activity count here is zero for a source that does not record it**, exactly as on `Sessions`: keep the rows whose `Tool` answers the matching signal with `report.UsageAnswering` before computing a rate over one — see [Reading a field only the sources that record it carry](#reading-a-field-only-the-sources-that-record-it-carry). That applies to the tool-call purpose split too, which is populated by only some tools. |
 | `Sessions` | `[]store.SessionRow` | One row per `(session_id, member)` in the window: `Project`, `Tool`, `Model`, `FirstTs`/`LastTs`, `Turns`, `OutputTokens`, `PeakContextTokens`, `Edits`, `Compactions`, and `ActiveMinutes` (focused time — inter-turn gaps over 30 minutes are excluded, so a resumed session's idle time never counts as work; `internal/store/sessions.go`). `Turns`, `PeakContextTokens` and the gaps behind `ActiveMinutes` read only `turn`-grain rows, so a whole sub-agent run stored as one session-grain record is never counted as a single very large turn. **Every one of those counts except the timestamps is zero for a source that does not record it**, so a metric reading one must first keep the sessions whose `Tool` answers the matching signal — see [Reading a field only the sources that record it carry](#reading-a-field-only-the-sources-that-record-it-carry). Also `Task`, `Outcome` and `Difficulty`: the closed-vocabulary labels a person attached with `assaio-agent mark`, `""` on every axis nobody set — which is most sessions. Treat unlabeled as "not stated", never as a failure or a zero, and report your own label coverage if your metric depends on them ([ADR 0006](../adr/0006-session-annotations.md)). |
-| `Prices` | `pricing.Table` | `map[string]pricing.Price{Input, Output, CacheWrite, CacheRead float64}`, USD per token, the vendored LiteLLM snapshot. Indexing a model absent from the table returns a zero-value `Price` with **no error** — check the map's `ok` return if an unpriced model must be excluded from a cost figure rather than silently priced at $0. |
+| `Prices` | `pricing.Table` | `map[string]pricing.Price{Input, Output, CacheWrite, CacheRead, CacheWrite1h float64; Retained bool}`, USD per token, the vendored LiteLLM snapshot. Indexing a model absent from the table returns a zero-value `Price` with **no error** — check the map's `ok` return if an unpriced model must be excluded from a cost figure rather than silently priced at $0. |
 | `Now` | `time.Time` | Wall-clock at CLI invocation. Use this, never call `time.Now()` yourself. |
 | `Recent` | `time.Duration` | The recent-vs-prior comparison window (7 days from the CLI today) — use it for trend/staleness splits the way `adoption` and `throughput` do. |
 | `Delegation` | `Delegation{Sub, Total int64}` | Real sub-agent token-delegation share for the window: `Sub` is tokens on records whose `dedupe_key` marks a Task sub-agent turn, `Total` is every token in the same window. Computed once by the CLI via `store.Store.Delegation` so validators never reach into the store themselves. |
@@ -64,7 +68,7 @@ server](team-server.md)).
 | `Totals` | `Totals` | `Usage`'s grand totals across every model and project. See the table below. |
 | `PlanMonthlyCost` | `float64` | The user's configured flat monthly plan price (`pricing.monthly_subscription_cost`); `0` means unset — prompt to configure it rather than comparing against nothing. |
 | `Skills` / `Agents` | `[]store.AttributionRow` | The window's per-skill and per-sub-agent totals (`Name`, `Tokens`, `Lines`, `Records`, `Sessions`), each sorted by `Tokens` descending. `Name` is a category label the tool assigned — never a prompt or any content. Empty when no tool in the window reports attribution (only Claude Code does today), so a metric over them must state its own coverage. |
-| `TurnSizing` | `[]store.ModelTurns` | Per-model raw turn counts (`Turns`, `SmallTurns`) for metrics that need the per-turn grain the daily `Usage` aggregate hides. Empty in the drill and in tests that do not set it. |
+| `TurnSizing` | `[]store.ModelTurns` | Per-model `Turns` (turns that produced output) and `SmallTurns` for metrics that need the per-turn grain the daily `Usage` aggregate hides. `ByTool` splits the counts by `Tool`, `Entrypoint` (`""` when no start was recorded) and `Sidechain` (`true` inside a sub-agent). Each entry carries `Turns`, `NoCallTurns` (made no tool call) and `SmallNoCallTurns` (were small and made no tool call). Sources that record no tool calls also contribute to `NoCallTurns`. Check `parser.Answers` before interpreting the count as evidence that no call was made. Empty in the drill and in tests that do not set it. |
 | `Trace` | `trace.Set` | The window's step sequences (ADR 0012). Never read the whole set: call `Trace.Scope(...)` with the one population your metric declares, and render the `View.Caveat()` it hands back. Declaring the scope is not politeness — 89% of the sequences on the audited store are one-shot SDK calls holding 5.7% of its steps — and a validator that reads sequences declares it structurally by implementing `analyze.TraceReader`. Empty on a store with no step history and for every source with no step reading. |
 | `HistoryStart` | `time.Time` | The earliest observation the store holds, ignoring the window, so a figure comparing one span against an earlier one can say whether the earlier one existed. A validator that renders such a comparison implements `analyze.Trending`, and the horizon line is stamped onto its Result automatically. Zero means unknown. |
 | `CacheMisses` | `[]store.CacheMissRow` | The window's stated cache-miss reasons per tool (`Tool`, `Reason`, `Turns`), from the vendor's own closed vocabulary — a category, never content. A turn that hit cache states no reason and is absent, as is every turn from a source that reports none, so the absence of a row is not evidence the cache was hit. |
@@ -136,7 +140,7 @@ imports `internal/report` or `internal/pricing` (see
 |-------|------|------------|
 | `Model` | `string` | The model name, as `store.UsageRow.Model`. |
 | `Tier` | `string` | `"premium"`, `"cheaper"`, or `"unknown"` — already classified from `Model`'s real price. Never re-derive tier from the model's name yourself. |
-| `Tokens` | `int64` | `In+Output+CacheRead+CacheWrite+Reasoning`, summed across this model's usage. |
+| `Tokens` | `int64` | `In+Output+CacheRead+CacheWrite`, summed across this model's usage. |
 | `Input`, `Output`, `CacheRead`, `CacheWrite` | `int64` | The same usage, summed per token type. |
 | `Lines` | `int64` | AI-added code lines summed across this model's usage. |
 | `Cost` | `*float64` | USD cost priced from `Prices`; `nil` when `Priced` is `false` — check the pointer, never compare a bare `0`. |
@@ -157,7 +161,7 @@ imports `internal/report` or `internal/pricing` (see
 
 | Field | Type | What it is |
 |-------|------|------------|
-| `Tokens` | `int64` | `In+Output+CacheRead+CacheWrite+Reasoning`, summed across all `Usage`. |
+| `Tokens` | `int64` | `In+Output+CacheRead+CacheWrite`, summed across all `Usage`. |
 | `Input`, `Output`, `CacheRead`, `CacheWrite` | `int64` | The same usage, summed per token type. |
 | `Lines` | `int64` | AI-added code lines summed across all `Usage`. |
 | `Cost` | `*float64` | USD cost priced from `Prices`, summed from priced usage only; `nil` when nothing priced. |
@@ -204,15 +208,21 @@ describing the signal so it can shape `Input` before the out-of-tree interface f
 
 ```go
 type Result struct {
-	Name, Title, Describe string
-	Read            Read
-	Purity          float64
-	HowToRead       string
-	Figures         []Figure
-	Bars            []Bar
-	BarsPseudonym   string
-	Takeaway        string
-	Caveats         []string
+	Name          string
+	Title         string
+	Describe      string
+	Read          Read
+	Layer         layer.Layer
+	Purity        float64
+	HowToRead     string
+	Figures       []Figure
+	Bars          []Bar
+	BarsPseudonym string
+	Takeaway      string
+	Withheld      []Capability
+	Caveats       []string
+	Confidence    Confidence
+	Lead          *Lead
 }
 ```
 
@@ -236,6 +246,9 @@ surface, including the automatic dashboard section.
 | `BarsPseudonym` | What kind of user-authored name `Bars`' labels carry: `"project"`, `"skill"`, or `""` for none. | Not rendered. | Tells `--anonymize` whether to pseudonymize `Bars` labels, and under which prefix — see [Honesty constraints](../extending.md#honesty-constraints-for-every-extension). Set it for anything a person named (a repository, a skill, a sub-agent); leave it empty for a fixed vocabulary the tool defines (models, tools, time bands). Set it wrongly and you either scramble a label that was never PII, or leak a real name into a report meant to be shared. |
 | `Takeaway` | One-line plain-language conclusion. Always populated, even on "no data". | Last line: `"  Takeaway: …"`. | `.entry__takeaway`, prefixed with an em dash. |
 | `Caveats` | Honesty notes (directional, contested, approximate, …). | Each on its own `"  …"` line. | Each becomes a muted "Note — …" paragraph, **and** any non-empty `Caveats` adds a small "Prov." (provenance) badge next to the Read label on both the faceplate cell and the ledger entry. |
+| `Withheld` | Inputs the validator declares in `Needs` that the window could not supply. `Evaluate` sets this field and appends a caveat naming the missing inputs. The validator never sets it. JSON omits `withheld` when empty. | Only the caveat is printed. | Only the caveat is shown. |
+| `Confidence` | The verdict's confidence label (`high`, `medium`, `low` or `insufficient`), activity, priced and turn coverage shares, optional signal coverage, sample count and unit, when the data was read and which build read it. The validator sets the sample count and unit and may declare how much of the window its subject covers. `Evaluate` fills the rest. Without a sample count, the label is `insufficient`. | One `"  Confidence: …"` line before the takeaway. | One confidence line after the caveats in the ledger entry. |
+| `Lead` | Rank and reasons for the few verdicts that lead the window. `MarkLead` sets this after all verdicts exist. A validator must never set it. Any value it supplies is cleared. JSON omits `lead` on all other verdicts. | Not printed. | The dashboard computes the same ranking itself for its list of leading findings. |
 
 ## Register it: the `Validator` interface
 

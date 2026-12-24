@@ -91,9 +91,17 @@ func TestTimelinesAttachTheSessionScopeAndLeaveItEmptyWhenUnknown(t *testing.T) 
 	}}); err != nil {
 		t.Fatalf("InsertLocal: %v", err)
 	}
+	// One session recorded under two starts: which one a sequence in it ran under is not known.
+	if _, _, err := s.InsertLocal(ctx, []usage.Record{
+		{Tool: "claude-code", SessionID: "twice", Timestamp: at, Model: "m", DedupeKey: "r2", Entrypoint: "cli", Granularity: "turn", InputTokens: 1},
+		{Tool: "claude-code", SessionID: "twice", Timestamp: at, Model: "m", DedupeKey: "r3", Entrypoint: "sdk-cli", Granularity: "turn", InputTokens: 1},
+	}); err != nil {
+		t.Fatalf("InsertLocal: %v", err)
+	}
 	steps := []usage.Step{
 		{Tool: "claude-code", SessionID: "known", DedupeKey: "a", Timestamp: at, Ordinal: 1, Kind: usage.StepAssistant},
 		{Tool: "claude-code", SessionID: "orphan", DedupeKey: "b", Timestamp: at, Ordinal: 1, Kind: usage.StepAssistant},
+		{Tool: "claude-code", SessionID: "twice", DedupeKey: "c", Timestamp: at, Ordinal: 1, Kind: usage.StepAssistant},
 	}
 	if _, err := s.InsertSteps(ctx, steps); err != nil {
 		t.Fatalf("InsertSteps: %v", err)
@@ -109,6 +117,9 @@ func TestTimelinesAttachTheSessionScopeAndLeaveItEmptyWhenUnknown(t *testing.T) 
 	}
 	if k := byID["known"]; k.Entrypoint != "cli" || k.Project != "assaio" {
 		t.Errorf("known session = %+v, want its own entrypoint and project", k)
+	}
+	if m := byID["twice"]; m.Entrypoint != "" {
+		t.Errorf("session recorded under two starts = %+v, want no entrypoint picked for it", m)
 	}
 	if o := byID["orphan"]; o.Entrypoint != "" || o.Project != "" {
 		t.Errorf("orphan session = %+v, want both left empty rather than borrowed", o)

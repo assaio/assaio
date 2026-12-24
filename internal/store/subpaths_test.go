@@ -29,6 +29,10 @@ func TestSubpathsGroupsByProjectAndSubpath(t *testing.T) {
 			Tool: "claude-code", SessionID: "s3", Timestamp: ts, Model: "m", DedupeKey: "a4", Granularity: "turn",
 			Project: "other", Subpath: "ignored", LinesAdded: 999,
 		},
+		{
+			Tool: "gemini-cli", SessionID: "s4", Timestamp: ts, Model: "g", DedupeKey: "g1", Granularity: "turn",
+			Project: "web", Subpath: "",
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -45,8 +49,14 @@ func TestSubpathsGroupsByProjectAndSubpath(t *testing.T) {
 	if rows[0].Subpath != "apps/mobile" || rows[0].Lines != 150 || rows[0].Sessions != 1 {
 		t.Fatalf("rows[0] = %+v, want {apps/mobile 150 1}", rows[0])
 	}
-	if rows[1].Subpath != "" || rows[1].Lines != 10 || rows[1].Sessions != 1 {
-		t.Fatalf("rows[1] = %+v, want {\"\" 10 1}", rows[1])
+	if rows[1].Subpath != "" || rows[1].Lines != 10 || rows[1].Sessions != 2 {
+		t.Fatalf("rows[1] = %+v, want {\"\" 10 2}", rows[1])
+	}
+	if got := rows[0].Tools; len(got) != 1 || got[0] != "claude-code" {
+		t.Errorf("apps/mobile tools = %v, want only the source whose rows it sums", got)
+	}
+	if got := rows[1].Tools; len(got) != 2 {
+		t.Errorf("root tools = %v, want both sources named once each", got)
 	}
 }
 

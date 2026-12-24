@@ -18,6 +18,10 @@ type CacheMissRow struct {
 // compile-time constants. A turn that hit cache states no reason and is absent here, as is
 // every turn from a source that reports none -- the depth matrix, not an empty string, is
 // where "this source cannot answer" lives.
+//
+// The unary plus in GROUP BY keeps the grouping off the (tool, dedupe_key) index. The planner
+// otherwise walks that index end to end to avoid a sort and applies the window to every row of
+// the table; with it out of reach, the ts index bounds the read.
 const (
 	cacheMissSelect = `
         SELECT tool, cache_miss_reason, COUNT(*)
@@ -25,7 +29,7 @@ const (
         WHERE ts >= ? AND cache_miss_reason <> ''`
 
 	cacheMissGroup = `
-        GROUP BY tool, cache_miss_reason
+        GROUP BY +tool, +cache_miss_reason
         ORDER BY COUNT(*) DESC, tool, cache_miss_reason`
 
 	cacheMissQuery = cacheMissSelect + cacheMissGroup

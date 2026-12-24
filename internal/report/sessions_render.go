@@ -8,22 +8,33 @@ import (
 	"github.com/assaio/assaio/internal/humanize"
 )
 
+// SessionPopulation says which sessions the stats were computed from: Noun names them on the
+// line, and Scope is the sentence stating who they are and the share of the window left out. An
+// empty Scope means the window holds no session at all.
+type SessionPopulation struct {
+	Noun, Scope string
+}
+
 // RenderSessionsBlock writes the compact, honest "Sessions" section of the status
 // dashboard: conversation depth, focused work time, how large contexts actually got, work
 // produced, and how many sessions produce code versus stay conversational. An empty stats
-// value (no sessions in the window) renders an honest "no sessions" line, not zeros, and a
+// value renders "no sessions", or a dash and the scope when every session is outside it, and a
 // figure no source in the window records says so rather than printing the zero it would
 // otherwise average to.
-func RenderSessionsBlock(w io.Writer, stats *SessionStats) error {
+func RenderSessionsBlock(w io.Writer, stats *SessionStats, pop SessionPopulation) error {
 	if _, err := fmt.Fprintln(w, "Sessions"); err != nil {
 		return err
 	}
 	if stats.Count == 0 {
-		_, err := fmt.Fprintln(w, "  No sessions in this window.")
+		line := "No sessions in this window."
+		if pop.Scope != "" {
+			line = "— " + pop.Scope
+		}
+		_, err := fmt.Fprintln(w, "  "+line)
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "  %d sessions · %s · %s · %s\n",
-		stats.Count, turnsPhrase(stats), activePhrase(stats), contextPhrase(stats)); err != nil {
+	if _, err := fmt.Fprintf(w, "  %d %s · %s · %s · %s\n",
+		stats.Count, pop.Noun, turnsPhrase(stats), activePhrase(stats), contextPhrase(stats)); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "  %s · %s · %s · %s/active day\n",
@@ -31,7 +42,10 @@ func RenderSessionsBlock(w io.Writer, stats *SessionStats) error {
 		strconv.FormatFloat(stats.SessionsPerActiveDay, 'f', 1, 64)); err != nil {
 		return err
 	}
-	return renderSessionsBasis(w, stats)
+	if _, err := fmt.Fprintf(w, "  %s\n", pop.Scope); err != nil {
+		return err
+	}
+	return renderSessionsBasis(w, stats, pop.Noun)
 }
 
 func turnsPhrase(s *SessionStats) string {
@@ -86,17 +100,17 @@ func compactionPhrase(s *SessionStats) string {
 }
 
 // renderSessionsBasis names the figure above that rests on the fewest sessions and says how
-// many, and stays silent when every one of them covers the whole window. Without it a mix of
+// many, and stays silent when every one of them covers all the sessions counted. Without it a mix of
 // sources prints one line of figures that quietly describe different subsets of it; without
 // the name, a reader cannot tell which of the six the warning is about.
-func renderSessionsBasis(w io.Writer, s *SessionStats) error {
+func renderSessionsBasis(w io.Writer, s *SessionStats, noun string) error {
 	name, narrowest := narrowestSessionFigure(s)
 	if narrowest >= s.Count {
 		return nil
 	}
 	_, err := fmt.Fprintf(w,
-		"  The narrowest figure above, %s, reads %d of %d sessions -- the ones whose source records it; the rest are absent from it, not zero.\n",
-		name, narrowest, s.Count)
+		"  The narrowest figure above, %s, covers %d of %d %s -- only those whose source records it. The rest are excluded and do not count as zero.\n",
+		name, narrowest, s.Count, noun)
 	return err
 }
 

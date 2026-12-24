@@ -1,6 +1,14 @@
 package report
 
-import "github.com/assaio/assaio/internal/humanize"
+import (
+	"github.com/assaio/assaio/internal/humanize"
+	"github.com/assaio/assaio/internal/layer"
+)
+
+// effLayerNote states which measurement layer each column sits on (ADR 0013): the table sets an
+// output figure beside activity ones, and a ratio of the two is no evidence that the code held.
+const effLayerNote = "Layers: AI lines and $/100 lines are " + string(layer.Output) +
+	" (what was produced, not whether it held); edits, rejections and cost are " + string(layer.Activity) + "."
 
 // effCaveat states that efficiency is a diagnostic signal, never a performance metric. It
 // names the dimension the table is actually grouped by: printed as "per project" over a table

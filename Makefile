@@ -12,7 +12,8 @@ build:
 	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/assaio-agent
 test:
 	go test ./...
-# Runs each parser's fuzzer sequentially for FUZZTIME (default 20s).
+# Runs every fuzz target sequentially for FUZZTIME (default 20s); `make test` fails when a
+# declared target is missing here.
 # Longer runs: make fuzz FUZZTIME=5m
 fuzz:
 	go test ./internal/parser/claude/ -fuzz '^FuzzParse$$' -fuzztime $(FUZZTIME)
@@ -29,6 +30,7 @@ fuzz:
 	go test ./internal/plugin/ -fuzz '^FuzzMetricDeclaration$$' -fuzztime $(FUZZTIME)
 	go test ./internal/plugin/ -fuzz '^FuzzParseRecord$$' -fuzztime $(FUZZTIME)
 	go test ./internal/github/ -fuzz '^FuzzParse$$' -fuzztime $(FUZZTIME)
+	go test ./internal/github/ -fuzz '^FuzzHistory$$' -fuzztime $(FUZZTIME)
 lint:
 	$(GOLANGCI_LINT_PINNED)
 	gofmt -l .

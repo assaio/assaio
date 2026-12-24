@@ -7,6 +7,7 @@ import (
 
 	"github.com/assaio/assaio/internal/analyze"
 	"github.com/assaio/assaio/internal/pricing"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -74,6 +75,9 @@ func TestRightSizingNamesTheFlatPlanCase(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(got[0].Prerequisites, " "), "flat subscription") {
 		t.Fatalf("Prerequisites = %q, want the flat-plan case named", got[0].Prerequisites)
+	}
+	if want := "terminal sessions, sub-agents, scripted runs and runs whose start is not recorded or not recognized"; !strings.Contains(got[0].Scope, want) {
+		t.Errorf("Scope = %q, want the pooled populations stated: %q", got[0].Scope, want)
 	}
 }
 
@@ -146,5 +150,39 @@ func TestCheaperRouteQuotesItsArithmeticAndOwnsItsFloor(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(r.Prerequisites, " "), "flat subscription") {
 		t.Errorf("Prerequisites = %q, want the flat-plan case named", r.Prerequisites)
+	}
+}
+
+// TestFollowUpNamesColumnsTheComparisonPrints: a follow-up is decided before the result is known,
+// so a figure its command does not print makes the experiment uncheckable. The columns are read
+// off the rendered table rather than listed here.
+func TestFollowUpNamesColumnsTheComparisonPrints(t *testing.T) {
+	var table strings.Builder
+	held := report.PriorSpan{Starts: time.Unix(0, 0), HistoryStart: time.Unix(0, 0)}
+	if err := report.RenderMovers(&table, []report.MoverRow{{Group: "bugfix"}}, "task", held); err != nil {
+		t.Fatal(err)
+	}
+	verdict := resultWith("model-right-sizing", analyze.ConfidenceHigh)
+	verdict.Confidence.Samples, verdict.Confidence.Unit = 200, "premium-model turns"
+	verdict.Figures = []analyze.Figure{{Label: "downgrade candidates", Value: "120"}}
+	in := routeWindow()
+	records := append((premiumSmallTurns{}).Propose(&Evidence{Results: []analyze.Result{verdict}}),
+		(cheaperRoute{}).Propose(&Evidence{Input: &in})...)
+	if len(records) != 2 {
+		t.Fatalf("proposed %d records, want both families", len(records))
+	}
+	for i := range records {
+		r := &records[i]
+		for _, column := range []string{"Δ COST $", "Δ AI LINES"} {
+			if !strings.Contains(table.String(), column) {
+				t.Errorf("the comparison table prints no %q column:\n%s", column, table.String())
+			}
+			if !strings.Contains(r.FollowUp, column) {
+				t.Errorf("%s: FollowUp = %q, want it to name %q", r.ID, r.FollowUp, column)
+			}
+		}
+		if strings.Contains(r.FollowUp, "accepted line") {
+			t.Errorf("%s: FollowUp = %q, promises a figure no command prints", r.ID, r.FollowUp)
+		}
 	}
 }

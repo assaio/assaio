@@ -71,9 +71,8 @@ func TestCreatedFileFeedsTheReworkBudget(t *testing.T) {
 }
 
 // TestOneCompactionIsCountedOnce: Claude Code writes a single context overflow as two
-// adjacent lines -- a system boundary and the user-side summary -- so a counter that fires
-// per marker reports every compaction twice. Measured on the maintainer's corpus: 19 real
-// events, 38 counted.
+// lines -- a system boundary and the user-side summary -- so a counter that fires per marker
+// reports every compaction twice.
 func TestOneCompactionIsCountedOnce(t *testing.T) {
 	const boundary = `{"type":"system","uuid":"c1","sessionId":"s1","timestamp":"2026-03-02T09:00:02Z","subtype":"compact_boundary"}`
 	const summary = `{"type":"user","uuid":"c2","sessionId":"s1","timestamp":"2026-03-02T09:00:03Z","isCompactSummary":true}`

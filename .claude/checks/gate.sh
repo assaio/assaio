@@ -2,7 +2,7 @@
 # The local gate, quiet: one line per step with the tool's own verdict, the log tail only
 # when a step is red, full logs under $XDG_CACHE_HOME/assaio-gate/. It mirrors ci.yml plus
 # the harness checks; `full` adds fuzz and vuln unconditionally, otherwise fuzz runs only when
-# a parser, the reconciler or the plugin boundary changed. Nothing here mutates the tree:
+# a package the Makefile's fuzz recipe names changed. Nothing here mutates the tree:
 # formatting is checked with --diff, never applied.
 #
 # Usage: gate.sh [quick|full]
@@ -43,7 +43,8 @@ step build env CGO_ENABLED=0 go build ./...
 step docs sh -c 'make docs >/dev/null && git status --porcelain docs/reference.json site/reference.html site/docs | { ! grep .; }'
 step harness sh -c 'python3 .claude/checks/setup.py && python3 .claude/checks/ops_catalogue.py && bash .claude/hooks/guard_test.sh >/dev/null'
 
-if [ "$mode" = full ] || changed | grep -qE '^internal/(parser|reconcile|plugin)/'; then
+fuzzed=$(sed -nE 's|^[[:space:]]+go test \./([^ ]+)/ -fuzz .*|\1|p' Makefile | sort -u | paste -sd'|' -)
+if [ "$mode" = full ] || changed | grep -qE "^(${fuzzed:-internal/parser})/"; then
 	step fuzz make fuzz
 fi
 if [ "$mode" = full ]; then

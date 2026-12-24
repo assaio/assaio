@@ -39,17 +39,17 @@ func favorableInput() Input {
 	}
 	sessions := []store.SessionRow{
 		{
-			SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5",
+			SessionID: "s1", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5",
 			FirstTs: time.Date(2026, 7, 10, 10, 0, 0, 0, time.UTC), LastTs: time.Date(2026, 7, 10, 10, 20, 0, 0, time.UTC),
 			Turns: 8, OutputTokens: 2000, PeakContextTokens: 50000, Edits: 5, ActiveMinutes: 22,
 		},
 		{
-			SessionID: "s2", Project: "api", Tool: "claude-code", Model: "claude-sonnet-4-5",
+			SessionID: "s2", Project: "api", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5",
 			FirstTs: time.Date(2026, 7, 11, 9, 0, 0, 0, time.UTC), LastTs: time.Date(2026, 7, 11, 9, 15, 0, 0, time.UTC),
 			Turns: 4, OutputTokens: 800, PeakContextTokens: 20000, Edits: 3, ActiveMinutes: 14,
 		},
 		{
-			SessionID: "s3", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5",
+			SessionID: "s3", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5",
 			FirstTs: time.Date(2026, 7, 12, 11, 0, 0, 0, time.UTC), LastTs: time.Date(2026, 7, 12, 11, 18, 0, 0, time.UTC),
 			Turns: 6, OutputTokens: 1200, PeakContextTokens: 30000, Edits: 4, ActiveMinutes: 18,
 		},
@@ -69,15 +69,16 @@ func watchInput() Input {
 			Day: "2026-07-02", Tool: "claude-code", Model: "claude-opus-4-5", Project: "solo",
 			In: 1000, Out: 2000, LinesAdded: 500, Edits: 20, ToolCalls: 25,
 		},
+		{Day: "2026-06-30", Tool: "claude-code", Model: "claude-opus-4-5", Project: "solo", In: 20000},
 	}
 	sessions := []store.SessionRow{
 		{
-			SessionID: "s1", Project: "solo", Tool: "claude-code", Model: "claude-opus-4-5",
+			SessionID: "s1", Project: "solo", Tool: "claude-code", Entrypoint: "cli", Model: "claude-opus-4-5",
 			FirstTs: time.Date(2026, 7, 10, 10, 0, 0, 0, time.UTC), LastTs: time.Date(2026, 7, 10, 10, 40, 0, 0, time.UTC),
 			Turns: 30, OutputTokens: 9000, PeakContextTokens: 190000, Edits: 1, Compactions: 2, ActiveMinutes: 38,
 		},
 		{
-			SessionID: "s2", Project: "solo", Tool: "claude-code", Model: "claude-opus-4-5",
+			SessionID: "s2", Project: "solo", Tool: "claude-code", Entrypoint: "cli", Model: "claude-opus-4-5",
 			FirstTs: time.Date(2026, 7, 2, 10, 0, 0, 0, time.UTC), LastTs: time.Date(2026, 7, 2, 10, 30, 0, 0, time.UTC),
 			Turns: 25, OutputTokens: 2000, PeakContextTokens: 150000, Edits: 20, Compactions: 1, ActiveMinutes: 28,
 		},
@@ -197,13 +198,13 @@ func TestModelFitUnrecognizedModelIsNeitherTier(t *testing.T) {
 // (see TestAdoptionTrivialBroadIsNotConfidentlyStrong for the too-thin case).
 func TestAdoptionBroadButFlatTakeaway(t *testing.T) {
 	usage := []store.UsageRow{
-		{Day: "2026-07-10", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "web", In: 10, Out: 10, LinesAdded: 5},
-		{Day: "2026-07-11", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "api", In: 10, Out: 10, LinesAdded: 5},
+		{Day: "2026-07-10", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "web", Entrypoint: "cli", In: 10, Out: 10, LinesAdded: 5},
+		{Day: "2026-07-11", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "api", Entrypoint: "cli", In: 10, Out: 10, LinesAdded: 5},
 	}
 	sessions := []store.SessionRow{
-		{SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
-		{SessionID: "s2", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
-		{SessionID: "s3", Project: "api", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s1", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s2", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s3", Project: "api", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
 	}
 	in := BuildInput(usage, sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
 	v, _ := Get("adoption")
@@ -276,7 +277,7 @@ func TestValidatorsHowToReadNonEmpty(t *testing.T) {
 // Inventory.Days is 0, so sessions/active-day must render "—", not a divide-by-zero 0.
 func TestAdoptionPerActiveDayDashWhenNoUsageDays(t *testing.T) {
 	sessions := []store.SessionRow{
-		{SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s1", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
 	}
 	in := BuildInput(nil, sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
 	v, _ := Get("adoption")
@@ -315,7 +316,7 @@ func TestAdoptionWithholdsBreadthWhenNoSourceNamesAProject(t *testing.T) {
 	if strings.Contains(got.Takeaway, "narrow and flat") {
 		t.Errorf("Takeaway = %q, want it to name the missing capture rather than grade breadth", got.Takeaway)
 	}
-	if !strings.Contains(got.Takeaway, "working directory") {
+	if !strings.Contains(got.Takeaway, "No usage row in this window names a project") {
 		t.Errorf("Takeaway = %q, want it to say why breadth cannot be read", got.Takeaway)
 	}
 }

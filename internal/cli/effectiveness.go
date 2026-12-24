@@ -71,7 +71,7 @@ func renderEffectiveness(cmd *cobra.Command, built []report.EffRow, format, by s
 	switch format {
 	case "table":
 		if len(built) == 0 {
-			cmd.Println(emptyStoreHint(cmd, "No usage found."))
+			noteln(cmd, emptyStoreHint(cmd, "No usage found."))
 			return nil
 		}
 		return report.RenderEffectivenessTable(cmd.OutOrStdout(), built, by)

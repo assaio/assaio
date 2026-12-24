@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +65,99 @@ func TestClearAllForgetsWhatItRead(t *testing.T) {
 	}
 }
 
+// TestClearAllLeavesOnlyWhatIsNotHistory walks the schema rather than a list, so a table added later
+// is erased or excused here.
+func TestClearAllLeavesOnlyWhatIsNotHistory(t *testing.T) {
+	ctx := context.Background()
+	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
+	kept := map[string]string{
+		"schema_migration": "which migrations ran",
+		"sync_protocol":    "which protocol this store speaks",
+		"repository_salt":  "redrawn, never empty",
+		"session_label":    "typed by a person; only --labels deletes it",
+	}
+	s := archivedStore(t)
+	insertLocal(t, s, repoRecord("claude-code", "s1", "api", "v1:a", "1"))
+	if err := s.RecordSourceRun(ctx, []SourceRun{{Tool: "claude-code", RanAt: base, Discovered: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDigestSnapshot(ctx, &DigestSnapshot{TakenAt: base, Window: "7d", Payload: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CoverAgents(ctx, "claude-code", map[string]time.Time{"a": base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.InsertSteps(ctx, []usage.Step{{
+		Tool: "claude-code", SessionID: "s1", DedupeKey: "k", Timestamp: base, Ordinal: 1, Kind: usage.StepRead,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	before := tableRows(t, s)
+	for table, n := range before {
+		if n == 0 {
+			t.Fatalf("%s is empty before the clear, so this test cannot see it emptied", table)
+		}
+	}
+	if _, err := s.Clear(ctx, time.Time{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	for table, n := range tableRows(t, s) {
+		if _, excused := kept[table]; !excused && n != 0 {
+			t.Errorf("%s holds %d row(s) after clear --all, want none", table, n)
+		}
+	}
+	if history, err := s.SourceHistory(ctx); err != nil || len(history) != 0 {
+		t.Errorf("source history = %v (err %v), want a new store's empty one", history, err)
+	}
+}
+
+func tableRows(t *testing.T, s *Store) map[string]int {
+	t.Helper()
+	ctx := context.Background()
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		counts[name] = 0
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		t.Fatal(err)
+	}
+	for name := range counts {
+		var n int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "`+name+`"`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		counts[name] = n
+	}
+	return counts
+}
+
+func TestScopedClearsKeepTheSourceHistory(t *testing.T) {
+	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
+	for name, scope := range map[string]ClearScope{"one tool": {Tool: "codex"}, "older than": {Before: base}} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			s := seedClearable(t, base)
+			if err := s.RecordSourceRun(ctx, []SourceRun{{Tool: "codex", RanAt: base, Discovered: 1}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.ClearScoped(ctx, scope); err != nil {
+				t.Fatal(err)
+			}
+			if history, err := s.SourceHistory(ctx); err != nil || len(history["codex"]) != 1 {
+				t.Errorf("source history = %v (err %v), want it kept", history, err)
+			}
+		})
+	}
+}
+
 func TestClearToolForgetsOnlyThatToolsInputs(t *testing.T) {
 	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
 	s := seedClearable(t, base)
@@ -87,40 +183,100 @@ func TestClearOlderThanKeepsWatermarks(t *testing.T) {
 	}
 }
 
-// TestDeleteLabelsHonoursToolScope is B122: --labels beside --tool must not destroy the
-// annotations of every other tool, which no re-import can rebuild.
-func TestDeleteLabelsHonoursToolScope(t *testing.T) {
-	ctx := context.Background()
+// TestClearScopedLabels pins which annotations a clear takes: only those of sessions it removes
+// entirely, since no re-import rebuilds one. s1 is claude-code's and spans the cutoff, s2 is
+// codex's and precedes it, and orphan has no usage row to tie it to any scope.
+func TestClearScopedLabels(t *testing.T) {
 	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
-	s := seedClearable(t, base)
-	n, err := s.DeleteLabels(ctx, time.Time{}, "codex")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("DeleteLabels(tool=codex) = %d, want 1", n)
-	}
-	if _, ok, err := s.Label(ctx, SessionRef{SessionID: "s1"}); err != nil || !ok {
-		t.Fatalf("claude-code's label survived = %v (err %v), want it kept", ok, err)
+	cutoff := base.Add(24 * time.Hour)
+	for _, tc := range []struct {
+		name  string
+		scope ClearScope
+		kept  []string
+	}{
+		{"one tool", ClearScope{Tool: "codex", Labels: true}, []string{"orphan", "s1"}},
+		{"older than", ClearScope{Before: cutoff, Labels: true}, []string{"orphan", "s1"}},
+		{"one tool, older than", ClearScope{Before: cutoff, Tool: "claude-code", Labels: true}, []string{"orphan", "s1", "s2"}},
+		{"older than everything stored", ClearScope{Before: base.AddDate(1, 0, 0), Labels: true}, []string{"orphan"}},
+		{"everything", ClearScope{Labels: true}, nil},
+		{"labels not asked for", ClearScope{}, []string{"orphan", "s1", "s2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := seedClearable(t, base)
+			if err := s.Mark(ctx, SessionRef{SessionID: "orphan"}, SessionLabel{Task: "chore", MarkedAt: base}); err != nil {
+				t.Fatal(err)
+			}
+			done, err := s.ClearScoped(ctx, tc.scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var kept []string
+			for _, id := range []string{"orphan", "s1", "s2"} {
+				if _, ok, err := s.Label(ctx, SessionRef{SessionID: id}); err != nil {
+					t.Fatal(err)
+				} else if ok {
+					kept = append(kept, id)
+				}
+			}
+			if !slices.Equal(kept, tc.kept) {
+				t.Errorf("labels kept = %v, want %v", kept, tc.kept)
+			}
+			if want := int64(3 - len(tc.kept)); done.Labels != want {
+				t.Errorf("Cleared.Labels = %d, want %d", done.Labels, want)
+			}
+		})
 	}
 }
 
-// TestDeleteLabelsKeepsASessionTheClearOnlyHalfRemoves covers the conservative rule for a
-// time scope: a session with records on both sides of the cutoff still exists afterwards,
-// so its annotation is not the clear's to delete.
-func TestDeleteLabelsKeepsASessionTheClearOnlyHalfRemoves(t *testing.T) {
+// A label belongs to one member's session, so another member's surviving rows under the same
+// session id must not keep it, nor their removal take it.
+func TestClearScopedLabelsMatchTheMember(t *testing.T) {
 	ctx := context.Background()
 	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
-	s := seedClearable(t, base)
-	n, err := s.DeleteLabels(ctx, base.Add(24*time.Hour), "")
+	s := newStore(t)
+	if _, err := s.InsertSynced(ctx, []usage.Record{
+		{Tool: "codex", SessionID: "s", Member: "a", Timestamp: base, Model: "m", InputTokens: 1, DedupeKey: "a:1"},
+		{Tool: "claude-code", SessionID: "s", Member: "b", Timestamp: base, Model: "m", InputTokens: 1, DedupeKey: "b:1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, member := range []string{"a", "b"} {
+		if err := s.Mark(ctx, SessionRef{SessionID: "s", Member: member}, SessionLabel{Task: "feature", MarkedAt: base}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if done, err := s.ClearScoped(ctx, ClearScope{Tool: "codex", Labels: true}); err != nil || done.Labels != 1 {
+		t.Fatalf("ClearScoped = %+v (err %v), want one label", done, err)
+	}
+	if _, ok, err := s.Label(ctx, SessionRef{SessionID: "s", Member: "b"}); err != nil || !ok {
+		t.Fatalf("member b's label kept = %v (err %v), want it kept", ok, err)
+	}
+}
+
+// No index covers session_id, so a subquery correlated on it scans usage_record once per label.
+func TestScopedLabelDeleteScansUsageOnce(t *testing.T) {
+	s := newStore(t)
+	rows, err := s.db.QueryContext(context.Background(), `EXPLAIN QUERY PLAN `+scopedLabelDelete, "", "", "codex", "codex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("DeleteLabels(before=+24h) = %d, want 1 (only the fully-pruned session s2)", n)
+	defer func() { _ = rows.Close() }()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
 	}
-	if _, ok, _ := s.Label(ctx, SessionRef{SessionID: "s1"}); !ok {
-		t.Fatal("s1 spans the cutoff and survives the clear, so its label must survive too")
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(plan, "\n")
+	if !strings.Contains(got, "usage_record") || strings.Contains(got, "CORRELATED") {
+		t.Fatalf("plan is not one uncorrelated read of usage_record:\n%s", got)
 	}
 }
 
@@ -133,26 +289,11 @@ func TestDeleteLabelsUnscopedDeletesEverything(t *testing.T) {
 	if err := s.Mark(ctx, SessionRef{SessionID: "orphan"}, SessionLabel{Task: "chore", MarkedAt: base}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.DeleteLabels(ctx, time.Time{}, "")
+	n, err := s.DeleteLabels(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 3 {
 		t.Fatalf("DeleteLabels(unscoped) = %d, want 3", n)
-	}
-}
-
-func TestDeleteLabelsScopedLeavesAnOrphanAlone(t *testing.T) {
-	ctx := context.Background()
-	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
-	s := seedClearable(t, base)
-	if err := s.Mark(ctx, SessionRef{SessionID: "orphan"}, SessionLabel{Task: "chore", MarkedAt: base}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DeleteLabels(ctx, time.Time{}, "codex"); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok, _ := s.Label(ctx, SessionRef{SessionID: "orphan"}); !ok {
-		t.Fatal("a label with no usage rows cannot be attributed to --tool codex, so it must survive")
 	}
 }

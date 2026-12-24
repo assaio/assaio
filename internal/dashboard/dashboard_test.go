@@ -29,11 +29,11 @@ func fixturePrices() pricing.Table {
 func fixtureInput() analyze.Input {
 	usage := []store.UsageRow{
 		{
-			Day: "2026-07-10", Tool: "claude-code", Model: "claude-opus-4-5", Project: "web",
+			Day: "2026-07-10", Tool: "claude-code", Model: "claude-opus-4-5", Project: "web", Entrypoint: "cli",
 			In: 100000, Out: 200000, LinesAdded: 1916, Edits: 5, ToolCalls: 10, Rejected: 1,
 		},
 		{
-			Day: "2026-07-11", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "api",
+			Day: "2026-07-11", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "api", Entrypoint: "cli",
 			In: 1000, Out: 2000, LinesAdded: 18496, Edits: 20, ToolCalls: 25,
 		},
 		{
@@ -43,12 +43,12 @@ func fixtureInput() analyze.Input {
 	}
 	sessions := []store.SessionRow{
 		{
-			SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-opus-4-5",
+			SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-opus-4-5", Entrypoint: "cli",
 			FirstTs: fixtureNow.Add(-2 * time.Hour), LastTs: fixtureNow.Add(-time.Hour),
 			Turns: 8, OutputTokens: 200000, PeakContextTokens: 50000, Edits: 5, ActiveMinutes: 22,
 		},
 		{
-			SessionID: "s2", Project: "api", Tool: "claude-code", Model: "claude-sonnet-4-5",
+			SessionID: "s2", Project: "api", Tool: "claude-code", Model: "claude-sonnet-4-5", Entrypoint: "cli",
 			FirstTs: fixtureNow.Add(-3 * time.Hour), LastTs: fixtureNow.Add(-2 * time.Hour),
 			Turns: 4, OutputTokens: 2000, PeakContextTokens: 20000, Edits: 3, ActiveMinutes: 14,
 		},
@@ -65,8 +65,8 @@ func fixtureInput() analyze.Input {
 // 18496 AI lines.
 func fixtureSubpaths() []store.SubpathRow {
 	return []store.SubpathRow{
-		{Subpath: "apps/mobile", Lines: 12000, Sessions: 1},
-		{Subpath: "", Lines: 6496, Sessions: 1},
+		{Subpath: "apps/mobile", Lines: 12000, Sessions: 1, Tools: []string{"claude-code"}},
+		{Subpath: "", Lines: 6496, Sessions: 1, Tools: []string{"claude-code"}},
 	}
 }
 

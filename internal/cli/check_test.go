@@ -38,9 +38,9 @@ func TestEvaluateBudget(t *testing.T) {
 }
 
 func TestSumCheckTotals(t *testing.T) {
-	c := 1.25
+	c, reasoning := 1.25, int64(1)
 	rows := []report.Row{
-		{In: 100, Out: 200, CacheRead: 10, CacheWrite: 5, Reasoning: 1, Cost: &c, Priced: true},
+		{In: 100, Out: 200, CacheRead: 10, CacheWrite: 5, Reasoning: &reasoning, Cost: &c, Priced: true},
 		{In: 50, Out: 60, HasUnpriced: true},
 	}
 	got := sumCheckTotals(rows)

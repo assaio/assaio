@@ -8,7 +8,7 @@ import (
 // derivedColumns are the stored figures assaio computes by a rule of its own rather than
 // reading off a vendor's log: which lines are edits, which removal undoes an earlier addition,
 // which position a step holds, which four token fields a step's total sums. A rule assaio wrote
-// is a rule assaio can get wrong, so a restate must assign them -- MAX pins every stored row at
+// is a rule assaio can get wrong, so a restate must be able to assign them -- MAX alone pins every stored row at
 // the old figure forever and a correction reaches nothing (B116). A vendor's own token count is
 // the opposite case and may take MAX, which repairs a read of a file still being written.
 var derivedColumns = []string{
@@ -41,8 +41,17 @@ func TestNoRestateMaxesAnAssaioDerivedFigure(t *testing.T) {
 		// for next.
 		pinned := regexp.MustCompile(`(?i)(^|[\s,(])` + regexp.QuoteMeta(col) + `\s*=\s*(max\s*\(|iif\s*\(|case\s)`)
 		assigned := regexp.MustCompile(`(?i)(^|[\s,(])` + regexp.QuoteMeta(col) + `\s*=\s*`)
+		// One CASE does not pin: the flag it tests is bound by the caller and its first branch is the
+		// offered value alone. That LocalRun sets the flag for every column on a rebuild is
+		// TestEveryActivityColumnReplacesAndMerges.
+		replaceable := regexp.MustCompile(`(?i)(^|[\s,(])` + regexp.QuoteMeta(col) +
+			`\s*=\s*case when \?\d+ then \?\d+ else max\(` + regexp.QuoteMeta(col) + `, \?\d+\) end`)
 		seen := false
 		for name, body := range restateStatements {
+			if replaceable.MatchString(body) {
+				seen = true
+				continue
+			}
 			if pinned.MatchString(body) {
 				t.Errorf("%s keeps the stored %s rather than assigning it; %s is assaio-derived, so a corrected rule could never reach a stored row", name, col, col)
 			}

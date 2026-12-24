@@ -5,9 +5,9 @@ They describe a source-stated PR outcome, never an AI session result. Exact revi
 comparable workflow lifetimes and CI rates, authoritative one-parent merge methods and explicit
 PR revert relations remain deferred under B232.
 
-This guide records a finite source study captured on 2026-10-10. Field availability, observed
-cases and comparable measurement populations are separate questions. A schema capture answers
-only the first.
+This finite source study covers captures from 2026-10-10 and 2026-12-23. The second covers review
+dismissals only. Field availability, observed cases and comparable measurement populations are
+separate questions. A schema capture answers only the first.
 
 ## Currently shipped reads
 
@@ -68,7 +68,7 @@ as shipped above. They do not add requests to `evidence --github`.
 
 | Track | Investigated source and exact projection | Meaning, privacy and population limits | Missing evidence and decision |
 | --- | --- | --- | --- |
-| Review transitions / rounds | GraphQL `ReviewDismissedEvent`: production fields listed above. `pr-timeline.graphql` also selected `review.state` and `pullRequestCommit { commit { oid } }`; review/request/removal events selected their ids and times. | A dismissal proves one source-stated transition. Request/removal events describe requests, without collecting the requested person. Production uses only the narrower dismissal projection and its own coverage. | Three real approved→dismissed cases exist. No real changes_requested dismissal, nullable-review case or population over 100 dismissals was captured. Complete state transitions and authoritative round boundaries remain missing; exact rounds stay withheld. |
+| Review transitions / rounds | GraphQL `ReviewDismissedEvent`: production fields listed above. `pr-timeline.graphql` also selected `review.state` and `pullRequestCommit { commit { oid } }`; review/request/removal events selected their ids and times. | A dismissal proves one source-stated transition. Request/removal events describe requests, without collecting the requested person. Production uses only the narrower dismissal projection and its own coverage. | Real captures include approved and changes_requested dismissals, null reviews, null review commits and two PRs with more than 100 dismissals (1,240 and 412). Events before the last 100 are unreadable. Complete state transitions and authoritative round boundaries remain missing. Exact rounds stay withheld. |
 | Comparable CI/workflow lifetime | GraphQL `HeadRefForcePushedEvent { id createdAt beforeCommit { oid } afterCommit { oid } }`. Schema inspection established `CheckSuite.workflowRun` and WorkflowRun field availability, including `id`, `createdAt`, `updatedAt`, `event`, `runAttempt`, `runNumber`, `checkSuite`. REST candidates are repository workflow-run listing, individual-run and run-attempt reads. | Force-push endpoints identify two head commits, not every removed commit or its checks. A suite/run association does not establish a complete comparable PR lifecycle. Schema queries read field names, without workflow names, branch values, titles, actors or output. No real REST workflow-lifetime projection was captured. | Lost/force-pushed commits, attempts, deletion, synthetic merge commits and reliable PR association need a complete source/population contract and real cases. No vanished-commit workflow-lifetime proof exists; comparable CI rates remain withheld. |
 | Authoritative merge method | `pr-timeline.graphql` selected `mergeCommit { oid parents(first: 2) { totalCount } }`, `MergedEvent { id createdAt commit { oid } }`, `autoMergeRequest { mergeMethod }`, and auto-merge/rebase/squash enabled or disabled event ids and times. | More than one merge parent proves a merge. One parent cannot identify squash versus rebase. `MergedEvent.commit` identifies the landing commit; its parents are topology. `autoMergeRequest.mergeMethod` and enabled event kinds express intent, not authoritative execution. No actor or branch field is selected. | An authoritative read-side applied-method source and real distinguishable one-parent counterexamples remain missing. Do not infer execution from topology, configured intent or commit subjects. |
 | Content-free revert relation | `pr-timeline.graphql` selected `CrossReferencedEvent { id createdAt isCrossRepository source { __typename } }`, with source PR `id`, `number`, `state`, `mergedAt`, or Issue `id`, `number`, `state`. `revertPullRequest` was examined as a mutation candidate, never executed. | A cross-reference is a general reference, not proof of reversion. The mutation expresses write intent; its result cannot supply an existing reliable read-side PR revert population. No title, body or subject heuristic is admissible. | An explicit content-free original/revert relation, a defined read population and real positive, negative and unknown cases remain missing. There is no actual revert receipt in this study. |
@@ -105,8 +105,32 @@ allowlist. Reproduction starts with the committed
 | microsoft/vscode #340803 | 2026-10-09T21:42:28Z | APPROVED | 22 / 1 / 1 / 1 / false |
 | cli/cli #14640 | No selected event | — | 25 / 0 / 0 / 0 / false |
 
-All three positives include review id, actual submission time and reviewed commit hash. These
-cases establish approved→dismissed observations, not every possible previous state or join shape.
+All three positives in the first capture were approved→dismissed. Each includes the review id,
+actual submission time and reviewed commit hash.
+
+The second capture ran from `2026-12-23T23:50:49Z` to `2026-12-23T23:50:54Z` using the shipped
+last-100 [query](../internal/github/testdata/b232/production-dismissals-2.graphql). The
+[response](../internal/github/testdata/b232/production-dismissals-2.json) covers nine public PRs
+in six repositories chosen for their dismissal cases. The
+[search tally](../internal/github/testdata/b232/sampling-counts.json) covers 7,858 PRs in 44
+repositories, ordered by most comments. This finite, non-random search supports no rate.
+The only previous states seen were APPROVED and CHANGES_REQUESTED.
+
+| Captured PR | Previous states of the listed events | total / filtered / page / listed / previous page | Listed events with null review / with null review commit |
+| --- | --- | --- | --- |
+| apache/airflow #16110 | changes_requested | 186 / 1 / 1 / 1 / false | 0 / 0 |
+| elastic/elasticsearch #102726 | changes_requested | 217 / 3 / 3 / 3 / false | 0 / 0 |
+| apache/airflow #10956 | changes_requested | 381 / 1 / 1 / 1 / false | 0 / 1 |
+| github/docs #10001 | 4 approved | 78 / 4 / 4 / 4 / false | 3 / 0 |
+| MetaMask/metamask-extension #33344 | 8 approved, 1 changes_requested | 960 / 9 / 9 / 9 / false | 2 / 0 |
+| vercel/next.js #20428 | 3 approved | 839 / 3 / 3 / 3 / false | 1 / 0 |
+| MetaMask/metamask-extension #18017 | 99 approved, 1 changes_requested | 3417 / 1240 / 100 / 100 / true | 98 / 2 |
+| MetaMask/metamask-extension #18170 | 100 approved | 593 / 412 / 100 / 100 / true | 100 / 0 |
+| flutter/flutter #179874 | 7 approved | 387 / 7 / 7 / 7 / false | 0 / 7 |
+
+A null review leaves the review id, commit and submission time absent. A null review commit leaves
+only the commit absent. On both PRs with more than 100 selected dismissals, the source states a
+previous page and the read reports truncation. The events before the last 100 remain unknown.
 
 The study's newest-by-update 30 CLI PRs of all states and separate newest-by-update 30 merged CLI
 PRs each had zero selected dismissal events while other timeline events were present
@@ -139,16 +163,22 @@ this source study.
 
 ## Remaining B232 gates
 
-B232 remains open. Review rounds require authoritative transitions and round boundaries, explicit
-coverage and real cases including changes_requested dismissals, null joins and selected
-truncation beyond 100. Comparable workflow lifetimes require a source that covers lost and
-force-pushed commits, attempts and relevant PR associations, with comparable populations and real
-positive, negative and unknown cases. One-parent merge methods require an authoritative applied
-method source and distinguishable real squash/rebase cases. Revert relations require an explicit
-content-free read-side relation and real original/revert, negative and unknown cases.
+B232 remains open. The real cases required for the first gate now include changes_requested
+dismissals, null reviews and more than 100 selected dismissals. That closes the case requirement
+and narrows the gaps in explicit coverage and real positive, negative and unknown conformance cases
+for dismissals alone. Both PRs over 100 show that the read reports truncation. Earlier events
+remain unreadable. The captures establish individual dismissals. Authoritative review transitions
+are still missing and no source states a round boundary.
 
-Current review snapshot calculations, offline `session-commit/v2` and GitHub `session-commit/v3`
-matching remain unchanged. The addition is reversible by reverting one feature PR; it needs no
-store migration. Published tags remain immutable. See
-[ADR 0024](adr/0024-bounded-github-history.md) and
+Comparable workflow lifetimes require a source that covers lost and force-pushed commits, attempts
+and relevant PR associations, with comparable populations and real positive, negative and unknown
+cases. One-parent merge methods require an authoritative read-side applied method source and
+distinguishable real squash/rebase cases. Revert relations require an explicit content-free
+read-side relation and real original/revert, negative and unknown cases. All three gates remain
+open.
+
+The dismissal captures changed no current review snapshot calculation or matching rule. The ids
+are now `session-commit/v4` offline and `session-commit/v5` with `--github` because of the separate
+identity decision in [ADR 0026](adr/0026-configured-git-identity.md). No store migration is needed.
+Published tags remain immutable. See [ADR 0024](adr/0024-bounded-github-history.md) and
 [ADR 0025](adr/0025-bounded-review-dismissals.md).

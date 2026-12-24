@@ -34,7 +34,7 @@ func timedSessions(sessions []store.SessionRow) []store.SessionRow {
 	return out
 }
 
-// buildRhythm computes the window's timing shares from every timed session, and its length
+// buildRhythm computes the timing shares from every timed session in scope, and its length
 // shares from paced -- the subset whose source records focused minutes. Session starts are
 // read in the reporting machine's local timezone -- the developer's own working day -- which
 // the Result caveats, since a team spanning zones needs the server stage to do this right.

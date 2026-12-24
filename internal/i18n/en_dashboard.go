@@ -28,7 +28,9 @@ type Dashboard struct {
 	AssayLabel            string // "Assay" -- all-projects panel label and drilldown title
 	AllProjects           string // all-projects panel label
 	ProjectsSuffix        string // panel label: "<n> <ProjectsSuffix>"
-	SessionsLabel         string // panel label suffix and a stat/column label
+	SessionsLabel         string // a column label and the team list's unit
+	EverySessionLabel     string // unit of a session count over the whole window, beside figures read over fewer
+	ProjectSessionsLabel  string // unit of the drilldown's session count, which leaves out sessions that span projects
 	ActiveDaysSuffix      string // panel label: "<n> <ActiveDaysSuffix>"
 	NoBarsInWindow        string // a ledger entry's Bars section, present but empty
 	DrillSubtitle         string // drilldown section's one-line description
@@ -37,12 +39,13 @@ type Dashboard struct {
 	ScrollHint            string // subpath table's horizontal-scroll affordance hint
 	SubpathColumn         string // subpath table's first column header
 	NoSubpathData         string // subpath table empty state
+	SubpathAbsentNote     string // under the subpath table, only when it withholds a line count
 	TotalRow              string // subpath table's footer row label
 	CostBasisPrefix       string // footnote, before the computed cost-basis value
 	CostBasisSuffix       string // footnote's fixed tagline, after the value
 	DirectionalCaveat     string // colophon line: the directional/privacy-posture note
 	LineCoverageCaveat    string // colophon line: which tools contribute AI-line counts
-	QualityCaveat         string // colophon line: quality signals need the server stage
+	QualityCaveat         string // colophon line: what no figure on the page measures
 	AnonymizedCaveat      string // colophon line, shown only when project names are pseudonymized
 	TeamPanelLabel        string // Team section's panel-label title, present only on a central store
 	MembersSuffix         string // panel label: "<n> <MembersSuffix>"
@@ -71,6 +74,8 @@ var enDashboard = Dashboard{
 	AllProjects:           "all projects",
 	ProjectsSuffix:        "projects",
 	SessionsLabel:         "sessions",
+	EverySessionLabel:     "sessions, scripted runs included",
+	ProjectSessionsLabel:  "sessions recorded in this project alone, scripted runs included",
 	ActiveDaysSuffix:      "active days",
 	NoBarsInWindow:        "(none in this window)",
 	DrillSubtitle:         "One project, broken down by repository subpath.",
@@ -79,12 +84,13 @@ var enDashboard = Dashboard{
 	ScrollHint:            "· scrolls →",
 	SubpathColumn:         "Subpath",
 	NoSubpathData:         "No subpath breakdown available.",
+	SubpathAbsentNote:     "— means no line count can be stated there. A source used in that subpath does not record changed lines. The missing count is not zero. The total includes only recorded lines.",
 	TotalRow:              "Total",
 	CostBasisPrefix:       "Cost basis",
 	CostBasisSuffix:       "the denominator, not the grade.",
 	DirectionalCaveat:     "Directional assay -- aggregate and pseudonymized by default; per-person requires an explicit opt-in (team mode).",
 	LineCoverageCaveat:    "AI-line signals come only from sources that record changed lines; the rest contribute cost but no line counts -- run `assaio-agent signals coverage`.",
-	QualityCaveat:         "Quality signals (survival in main, bug impact) need git/issue correlation -- server stage.",
+	QualityCaveat:         "No built-in figure on this page measures quality. None shows whether the lines survived in the main branch or caused bugs.",
 	AnonymizedCaveat:      "Project names pseudonymized for sharing -- run with --no-anonymize for real names.",
 	TeamPanelLabel:        "Team",
 	MembersSuffix:         "members",

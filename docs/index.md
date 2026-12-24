@@ -41,7 +41,7 @@ schedule.
 ## Extend assaio
 
 Find extension points for metrics, rules, parsers and data sources, query the documented schema
-with SQL, and check compatibility.
+with SQL, export records to another program and check compatibility.
 
 - [Extending assaio](extending.md)
 - [Adding a metric validator](extending/metric-validator.md)
@@ -51,6 +51,7 @@ with SQL, and check compatibility.
 - [Reading a source assaio does not ship](extending/parser-plugin.md)
 - [Add a data source](extending/data-source.md)
 - [Query your own data](extending/query-your-data.md)
+- [Exporting a snapshot of stored records](export.md)
 - [Compatibility](compatibility.md)
 
 ## Use an example

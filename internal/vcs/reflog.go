@@ -8,10 +8,13 @@ import (
 // madeHereEntries matches the reflog entries git writes when it creates a commit in this clone --
 // a commit, an amend, a replayed pick in a rebase, a cherry-pick, a revert, an applied patch, or a
 // merge commit git made -- and not the ones where HEAD only moved to a commit made elsewhere: a
-// checkout, a pull, a reset, a fast-forward. Git matches them; this process sees hashes only, never
-// the entries' messages.
+// checkout, a reset, a fast-forward. A pull writes the entries of the rebase or merge it runs under
+// its own name and arguments, and an argument may hold a colon (a URL, a refspec), so only the step
+// after them tells a commit made here from one fetched. Git matches the entries; this process sees
+// hashes only, never their messages.
 const madeHereEntries = `^(commit|cherry-pick|revert|am)( \([a-z]+\))?: |` +
-	`^rebase( -i)? \((pick|reword|edit|squash|fixup)\): |^merge [^:]+: Merge made by`
+	`^(rebase( -i)?|pull( .*)?) \((pick|reword|edit|squash|fixup|merge|continue)\): |` +
+	`^(merge [^:]+|pull( .*)?): Merge made by`
 
 // MadeHere returns every commit a HEAD reflog of root's repository records as made in this clone,
 // in any of its worktrees. Git expires reflog entries (gc.reflogExpire, and sooner

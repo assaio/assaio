@@ -40,6 +40,12 @@ func TestCorpusCoversEveryShapeAttributionHasToSurvive(t *testing.T) {
 		"teammate-branch-commit-during-session",
 		"teammate-pull-request-checked-out-for-review",
 		"adjacent-rebase-merges",
+		"teammate-commit-in-window",
+		"teammate-commits-only",
+		"teammate-rebase-merge",
+		"shared-identity",
+		"squash-under-a-forge-chosen-address",
+		"teammate-commit-replayed-into-own-change",
 	}
 	var got []string
 	for _, s := range Corpus() {

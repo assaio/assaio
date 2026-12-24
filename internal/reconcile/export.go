@@ -9,7 +9,11 @@
 // absorbed. A delta this package cannot explain is its output, not its failure.
 package reconcile
 
-import "time"
+import (
+	"maps"
+	"slices"
+	"time"
+)
 
 // Row is one line of an imported export, reduced to the fields a reconciliation can use.
 // Day is the vendor's own bucket date, normalized to YYYY-MM-DD. Model is "" when the
@@ -35,9 +39,10 @@ type Export struct {
 	// wrong is worse than no reconciliation, and only the operator can catch that.
 	Source  string  `json:"source"`
 	Binding Binding `json:"binding"`
-	// Currency is the export's stated currency, "" when it states none. Anything other
-	// than USD stops the run: assaio prices in USD and converting would invent a rate.
-	Currency string `json:"currency"`
+	// Currencies is every distinct currency any data row states, skipped rows included, and
+	// empty when none does. Anything other than USD stops the run: assaio prices in USD and
+	// converting would invent a rate.
+	Currencies map[string]bool `json:"currencies"`
 	// Skipped counts rows the reader could not parse, and Total counts data rows seen.
 	// Skipping is the parser contract's policy; hiding how much was skipped is not.
 	Skipped int `json:"skipped"`
@@ -77,6 +82,20 @@ func (e *Export) Span() (first, last string) {
 	}
 	return first, last
 }
+
+// stateCurrency records a row's currency cell; a blank cell states nothing.
+func (e *Export) stateCurrency(c string) {
+	if c == "" {
+		return
+	}
+	if e.Currencies == nil {
+		e.Currencies = map[string]bool{}
+	}
+	e.Currencies[c] = true
+}
+
+// currencyNames lists the stated currencies in a stable order.
+func (e *Export) currencyNames() []string { return slices.Sorted(maps.Keys(e.Currencies)) }
 
 // day renders t as the YYYY-MM-DD bucket the store and every export share.
 func day(t time.Time) string { return t.UTC().Format("2006-01-02") }

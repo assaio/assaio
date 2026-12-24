@@ -161,6 +161,7 @@ func TestConfigPathPropagatesHomeError(t *testing.T) {
 }
 
 func TestRoots(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	home := "/home/dev"
 	if got := ClaudeRoot(home); got != filepath.Join(home, ".claude", "projects") {
 		t.Fatalf("ClaudeRoot = %q", got)

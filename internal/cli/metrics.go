@@ -30,7 +30,7 @@ func newMetricsListCmd() *cobra.Command {
 				return err
 			}
 			if len(cfg.Metrics) == 0 {
-				cmd.Println("no metric plugins configured")
+				noteln(cmd, "no metric plugins configured")
 				return nil
 			}
 			for _, pc := range sortedPluginConfigs(cfg.Metrics) {
@@ -88,8 +88,8 @@ func runMetricsVerify(cmd *cobra.Command, name, since string) error {
 		printMetricVerifyFailure(cmd, name, violations, err)
 		return err
 	}
-	cmd.Printf("%s: handshake OK\n", name)
-	cmd.Println("result: VALID")
+	outf(cmd, "%s: handshake OK\n", name)
+	outln(cmd, "result: VALID")
 	return analyze.RenderResultText(cmd.OutOrStdout(), res)
 }
 
@@ -97,12 +97,12 @@ func runMetricsVerify(cmd *cobra.Command, name, since string) error {
 // violations when the result document failed validation, or the run error alone for
 // upstream failures (handshake, timeout, non-zero exit).
 func printMetricVerifyFailure(cmd *cobra.Command, name string, violations []string, err error) {
-	cmd.Printf("%s: FAILED %v\n", name, err)
+	outf(cmd, "%s: FAILED %v\n", name, err)
 	if len(violations) == 0 {
 		return
 	}
-	cmd.Println("violations:")
+	outln(cmd, "violations:")
 	for _, v := range violations {
-		cmd.Printf("  - %s\n", v)
+		outf(cmd, "  - %s\n", v)
 	}
 }

@@ -21,8 +21,9 @@ var changeScenarios = []Scenario{
 	},
 	{
 		Name: "two-authors-one-change",
-		Defends: "two people's commits in one pull request place the session in that pull request and " +
-			"still do not say which commit holds its work",
+		Defends: "two people's commits in one pull request place the session in that pull request and, " +
+			"with no configured identity to part them, still do not say which commit holds its work",
+		NoIdentity: true,
 		Commits: []commitSpec{
 			srcCommit("base", -day),
 			{Tag: "c1", Branch: "feat", Files: []string{"internal/app/one.go"}, At: hour + 5*time.Minute, Author: "Alice <alice@assaio.test>"},

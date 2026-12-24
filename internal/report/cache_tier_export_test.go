@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -121,8 +122,8 @@ func csvExport(t *testing.T, rows []Row) []exported {
 		t.Fatal(err)
 	}
 	header := records[0]
-	if n := len(header); header[n-2] != "cache_write_1h" || header[n-1] != "cache_write_tiered" {
-		t.Fatalf("the tier columns must come last, so positional readers keep working: %v", header)
+	if appended := header[20:]; !slices.Equal(appended, []string{"cache_write_1h", "cache_write_tiered", "out_reasoning_counted"}) {
+		t.Fatalf("a later column goes after every earlier one, so positional readers keep working: %v", header)
 	}
 	num := func(rec []string, name string) int64 {
 		v, err := strconv.ParseInt(rec[columnIndex(t, header, name)], 10, 64)

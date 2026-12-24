@@ -52,12 +52,30 @@ func TestClearPointsAtTheSpaceItDidNotReclaim(t *testing.T) {
 	if _, err := runCommand(t, "backfill"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := runCommand(t, "clear", "--all", "--yes")
+	out, err := runCommand(t, "clear", "--older-than", "0d", "--yes")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "compact") {
 		t.Fatalf("clear must say how to actually reclaim the space: %q", out)
+	}
+}
+
+// --all is the erasure path: it rewrites the file itself, so there is nothing left to point at.
+func TestClearAllReclaimsTheSpaceItself(t *testing.T) {
+	bulkHome(t, 3000)
+	if _, err := runCommand(t, "backfill"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCommand(t, "clear", "--all", "--yes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "compact") {
+		t.Errorf("clear --all still points at compact: %q", out)
+	}
+	if out, err = runCommand(t, "compact"); err != nil || !strings.Contains(out, "no space reclaimed") {
+		t.Errorf("compact after clear --all = %q, %v; want nothing left to reclaim", out, err)
 	}
 }
 

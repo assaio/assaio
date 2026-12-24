@@ -16,20 +16,30 @@ func newBackfillCmd() *cobra.Command {
 		Long: `Import local session logs into the store. Inputs this build already parsed
 unchanged are skipped and reported as unchanged=, so a repeat run costs almost nothing.
 
-A new build never trusts the previous one's state and re-reads everything once, which is
-how history gains signals an older parser could not extract. Use --full to force that
-re-read on the same build -- notably when working on a parser, since a local build keeps a
-stable identity across rebuilds.`,
+A new build re-reads every input once to pick up signals the previous parser could not
+read. Use --full to force the same re-read on the current build -- useful when working on
+a parser. Only a full re-read can lower stored activity counts (lines, edits, tool calls
+and compactions), and only if every log root is listed and every file opens. This applies
+to both --full and the first pass of a new build. No pass lowers token counts. Other
+passes can raise activity counts and update step rows for every built-in source. For
+Claude Code they fill in missing names and can move times earlier, never later. A full
+re-read is needed to reliably correct a stored name. Names include the model, project,
+entrypoint, branch, skill, sub-agent type and cache-miss reason. For other built-in
+sources these passes replace names and times with the values in the log.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runBackfill(cmd, ingest.Options{Full: full})
+			return runBackfill(cmd, ingest.Options{Full: full}, outf)
 		},
 	}
-	c.Flags().BoolVar(&full, "full", false, "re-parse every input, ignoring stored ingest state")
+	c.Flags().BoolVar(&full, "full", false, "re-read every input, including those already read")
 	return c
 }
 
-func runBackfill(cmd *cobra.Command, opts ingest.Options) error {
+// printer is outf or notef: an import is the result of backfill and init, and only progress for a
+// command whose stdout carries something else.
+type printer func(cmd *cobra.Command, format string, args ...any)
+
+func runBackfill(cmd *cobra.Command, opts ingest.Options, say printer) error {
 	home, err := paths.Home()
 	if err != nil {
 		return err
@@ -55,7 +65,7 @@ func runBackfill(cmd *cobra.Command, opts ingest.Options) error {
 	if err != nil {
 		return err
 	}
-	printBackfillResults(cmd, results)
+	printBackfillResults(cmd, say, results)
 	warnings, err := driftWarnings(cmd.Context(), st)
 	if err != nil {
 		return err
@@ -64,51 +74,55 @@ func runBackfill(cmd *cobra.Command, opts ingest.Options) error {
 	return nil
 }
 
-func printBackfillResults(cmd *cobra.Command, results []ingest.Result) {
+func printBackfillResults(cmd *cobra.Command, say printer, results []ingest.Result) {
 	pruned := false
 	var restated restateTotals
 	for i := range results {
 		r := &results[i]
 		restated.add(r)
-		cmd.Printf("%-12s  files=%d", r.Tool, r.Files)
+		say(cmd, "%-12s  files=%d", r.Tool, r.Files)
 		if r.Unchanged != 0 {
-			cmd.Printf("  unchanged=%d", r.Unchanged)
+			say(cmd, "  unchanged=%d", r.Unchanged)
 		}
-		cmd.Printf("  records=%d  inserted=%d", r.Records, r.Inserted)
+		say(cmd, "  records=%d  inserted=%d", r.Records, r.Inserted)
 		if r.Steps != 0 {
-			cmd.Printf("  steps=%d", r.Steps)
+			say(cmd, "  steps=%d", r.Steps)
 		}
 		if r.HorizonSteps != 0 {
-			cmd.Printf("  steps-past-horizon=%d", r.HorizonSteps)
+			say(cmd, "  steps-past-horizon=%d", r.HorizonSteps)
 		}
 		if r.PrunedSteps != 0 {
-			cmd.Printf("  steps-pruned=%d", r.PrunedSteps)
+			say(cmd, "  steps-pruned=%d", r.PrunedSteps)
 			pruned = true
 		}
 		if r.Skipped != 0 {
-			cmd.Printf("  skipped=%d", r.Skipped)
+			say(cmd, "  skipped=%d", r.Skipped)
 		}
 		if r.Lowered != 0 {
-			cmd.Printf("  restated-down=%d", r.Lowered)
+			say(cmd, "  restated-down=%d", r.Lowered)
 		}
 		if r.Identity.Rows != 0 {
-			cmd.Printf("  identity-changed=%d", r.Identity.Rows)
+			say(cmd, "  identity-changed=%d", r.Identity.Rows)
 		}
 		if r.Identity.Kept != 0 {
-			cmd.Printf("  identity-kept=%d", r.Identity.Kept)
+			say(cmd, "  identity-kept=%d", r.Identity.Kept)
 		}
 		if r.StepsChanged != 0 {
-			cmd.Printf("  steps-changed=%d", r.StepsChanged)
+			say(cmd, "  steps-changed=%d", r.StepsChanged)
 		}
 		if r.Failed != 0 {
-			cmd.Printf("  failed=%d", r.Failed)
+			say(cmd, "  failed=%d", r.Failed)
 		}
-		cmd.Println()
+		say(cmd, "\n")
+		if r.Blocker != "" {
+			noteln(cmd, r.Tool+": this pass could not lower stored activity counts (lines, edits, tool calls and compactions) because "+r.Blocker+
+				" was not read — it is outside the log roots or cannot be opened. Step rows still update. Token counts never drop. List every root under 'sources' and run 'assaio-agent backfill --full'")
+		}
 	}
 	// Deleting rows frees pages inside the file without shrinking it.
 	if pruned {
-		cmd.Println("steps-pruned is the whole run's, not that source's: the horizon is applied to the store in one pass, which cannot say whose history went")
-		cmd.Println("pruned steps free pages inside the store without shrinking it — run 'assaio-agent compact' to reclaim them")
+		noteln(cmd, "steps-pruned is the whole run's, not that source's: the horizon is applied to the store in one pass, which cannot say whose history went")
+		noteln(cmd, "pruned steps free pages inside the store without shrinking it — run 'assaio-agent compact' to reclaim them")
 	}
 	restated.print(cmd)
 }

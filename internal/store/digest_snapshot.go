@@ -23,9 +23,14 @@ type DigestSnapshot struct {
 }
 
 const (
+	// taken_at alone is the key, so a second belongs to one window. A re-run of that window
+	// replaces its own row; another window's is left alone and the statement changes nothing.
 	insertDigestSnapshot = `
-        INSERT OR REPLACE INTO digest_snapshot(taken_at, parsed_by, window, payload)
-        VALUES (?, ?, ?, ?)`
+        INSERT INTO digest_snapshot(taken_at, parsed_by, window, payload)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(taken_at) DO UPDATE SET
+            parsed_by = excluded.parsed_by, payload = excluded.payload
+        WHERE digest_snapshot.window = excluded.window`
 
 	// Trimmed per window, because the read is per window: a global newest-N would let twelve
 	// daily runs evict the monthly basis, and that digest would silently become a first run.
@@ -47,7 +52,9 @@ const (
 )
 
 // SaveDigestSnapshot records this run and trims the table to DigestSnapshotsKept in the same
-// transaction, so the bound holds even if the process dies immediately after.
+// transaction, so the bound holds even if the process dies immediately after. When another window
+// was saved in the same second the stored time moves forward to the next free one: seconds are
+// noise against a window of days, and losing that window's basis is not.
 func (s *Store) SaveDigestSnapshot(ctx context.Context, snap *DigestSnapshot) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -55,9 +62,15 @@ func (s *Store) SaveDigestSnapshot(ctx context.Context, snap *DigestSnapshot) er
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	at := snap.TakenAt.UTC().Format(time.RFC3339)
-	if _, err := tx.ExecContext(ctx, insertDigestSnapshot, at, snap.ParsedBy, snap.Window, string(snap.Payload)); err != nil {
-		return err
+	for at := snap.TakenAt.UTC(); ; at = at.Add(time.Second) {
+		saved, err := rowsAffected(tx.ExecContext(ctx, insertDigestSnapshot,
+			at.Format(time.RFC3339), snap.ParsedBy, snap.Window, string(snap.Payload)))
+		if err != nil {
+			return err
+		}
+		if saved > 0 {
+			break
+		}
 	}
 	if _, err := tx.ExecContext(ctx, trimDigestSnapshots, snap.Window, snap.Window, DigestSnapshotsKept); err != nil {
 		return err

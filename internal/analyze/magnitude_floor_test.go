@@ -21,8 +21,8 @@ func TestAdoptionTrivialBroadIsNotConfidentlyStrong(t *testing.T) {
 		{Day: "2026-07-11", Tool: "claude-code", Model: "claude-sonnet-4-5", Project: "api", In: 10, Out: 10, LinesAdded: 5},
 	}
 	sessions := []store.SessionRow{
-		{SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
-		{SessionID: "s2", Project: "api", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s1", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
+		{SessionID: "s2", Project: "api", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 1},
 	}
 	in := BuildInput(usage, sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
 	v, ok := Get(adoptionName)
@@ -65,7 +65,7 @@ func TestThroughputTrivialLinesIsNotConfidentlyRamping(t *testing.T) {
 // session with zero compactions read confidently HEALTHY before the session-count floor.
 func TestContextTrivialHealthyIsNotConfident(t *testing.T) {
 	sessions := []store.SessionRow{
-		{SessionID: "s1", Project: "web", Tool: "claude-code", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 3},
+		{SessionID: "s1", Project: "web", Tool: "claude-code", Entrypoint: "cli", Model: "claude-sonnet-4-5", FirstTs: validatorsTestNow, Turns: 3},
 	}
 	in := BuildInput(nil, sessions, testPrices(), validatorsTestNow, 7*24*time.Hour, Delegation{})
 	v, ok := Get(contextName)
@@ -78,7 +78,7 @@ func TestContextTrivialHealthyIsNotConfident(t *testing.T) {
 	if got.Read != noDataRead {
 		t.Fatalf("Read = %+v, want the withheld read for a single session", got.Read)
 	}
-	if !strings.Contains(got.Takeaway, "Too few sessions") {
+	if !strings.Contains(got.Takeaway, "Too few terminal sessions") {
 		t.Fatalf("Takeaway = %q, want the session floor named", got.Takeaway)
 	}
 }

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -137,4 +138,50 @@ func bulkRecords(n int) []usage.Record {
 		})
 	}
 	return recs
+}
+
+// TestVacuumFailsWhileAnotherConnectionReads: SQLite answers a checkpoint it could not finish with a
+// result row, so a caller that only looks for an error would believe the deleted bytes are gone.
+func TestVacuumFailsWhileAnotherConnectionReads(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.db")
+	ctx := context.Background()
+	st, other := openAt(t, path), openAt(t, path)
+	if _, err := st.Insert(ctx, bulkRecords(200)); err != nil {
+		t.Fatal(err)
+	}
+	// The store holds one connection, so the pragma reaches the one Vacuum uses.
+	if _, err := st.db.ExecContext(ctx, `PRAGMA busy_timeout = 50`); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := other.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reader.Rollback() }()
+	var n int
+	if err := reader.QueryRowContext(ctx, `SELECT COUNT(*) FROM usage_record`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Clear(ctx, time.Time{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Vacuum(ctx); !errors.Is(err, errCheckpointBusy) {
+		t.Fatalf("Vacuum during another connection's read = %v, want %v", err, errCheckpointBusy)
+	}
+	if err := reader.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Vacuum(ctx); err != nil {
+		t.Errorf("Vacuum once the read ended = %v", err)
+	}
+}
+
+func openAt(t *testing.T, path string) *Store {
+	t.Helper()
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st
 }

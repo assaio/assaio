@@ -1,6 +1,8 @@
 package reconcile
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -43,6 +45,13 @@ func ReadFile(path string, overrides map[string]string) (*Export, error) {
 		return nil, fmt.Errorf("export %s is larger than the %d MiB this command reads; split it or narrow the exported range",
 			path, maxExportBytes>>20)
 	}
+	if exp.Total == 0 {
+		return nil, fmt.Errorf("export %s has a header but no data rows", path)
+	}
+	if len(exp.Rows) == 0 {
+		return nil, fmt.Errorf("none of the %d data rows has both a readable date in %q and a readable amount in %q",
+			exp.Total, exp.Binding.Day, exp.Binding.Cost)
+	}
 	exp.Source = path
 	return exp, nil
 }
@@ -60,10 +69,22 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// utf8BOM is the byte-order mark spreadsheet programs write ahead of UTF-8 text. It is not
+// whitespace, so left in place it becomes part of the first header's name.
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
+func skipBOM(r io.Reader) io.Reader {
+	br := bufio.NewReader(r)
+	if lead, _ := br.Peek(len(utf8BOM)); bytes.Equal(lead, utf8BOM) {
+		_, _ = br.Discard(len(utf8BOM))
+	}
+	return br
+}
+
 // readCSV parses a header row plus data rows. A row that cannot be parsed is skipped and
 // counted, never guessed at -- the same policy every session-log parser follows.
 func readCSV(r io.Reader, overrides map[string]string) (*Export, error) {
-	cr := csv.NewReader(r)
+	cr := csv.NewReader(skipBOM(r))
 	cr.FieldsPerRecord = -1
 	headers, err := cr.Read()
 	if err != nil {
@@ -94,7 +115,7 @@ func readCSV(r io.Reader, overrides map[string]string) (*Export, error) {
 // row so a field absent from the first object still binds.
 func readJSON(r io.Reader, overrides map[string]string) (*Export, error) {
 	var raw []map[string]any
-	if err := json.NewDecoder(r).Decode(&raw); err != nil {
+	if err := json.NewDecoder(skipBOM(r)).Decode(&raw); err != nil {
 		return nil, fmt.Errorf("decode export: %w", err)
 	}
 	seen := map[string]bool{}
@@ -124,8 +145,10 @@ func readJSON(r io.Reader, overrides map[string]string) (*Export, error) {
 }
 
 // add builds one Row from a per-field accessor, skipping and counting anything whose date
-// or money it cannot read.
+// or money it cannot read. The currency is taken first, so an export whose foreign rows are
+// all unreadable is still known to be foreign.
 func (e *Export) add(get func(field string) string) {
+	e.stateCurrency(strings.ToUpper(strings.TrimSpace(get(FieldCurrency))))
 	d, ok := parseDay(get(FieldDay))
 	if !ok {
 		e.Skipped++
@@ -139,9 +162,6 @@ func (e *Export) add(get func(field string) string) {
 	row := Row{Day: d, Model: strings.TrimSpace(get(FieldModel)), Cost: cost}
 	if n, stated := parseCount(get(FieldTokens)); stated {
 		row.Tokens, row.TokensStated = n, true
-	}
-	if c := strings.ToUpper(strings.TrimSpace(get(FieldCurrency))); c != "" && e.Currency == "" {
-		e.Currency = c
 	}
 	e.Rows = append(e.Rows, row)
 }

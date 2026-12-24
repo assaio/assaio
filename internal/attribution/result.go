@@ -4,13 +4,15 @@ import (
 	"time"
 
 	"github.com/assaio/assaio/internal/event"
+	"github.com/assaio/assaio/internal/layer"
 )
 
 const (
-	// Algorithm versions the method set of a document built from commits alone.
-	Algorithm = "session-commit/v2"
+	// Algorithm versions the method set of a document built from commits alone. It includes the
+	// identity rules (ADR 0026), which apply when the clone has a configured identity.
+	Algorithm = "session-commit/v4"
 	// AlgorithmChanges versions the method set of a document built with pull-request data (ADR 0022).
-	AlgorithmChanges = "session-commit/v3"
+	AlgorithmChanges = "session-commit/v5"
 
 	statusMatched   = "matched"
 	statusAmbiguous = "ambiguous"
@@ -43,6 +45,9 @@ type Session struct {
 	Tool      string    `json:"tool"`
 	StartedAt time.Time `json:"startedAt"`
 	EndedAt   time.Time `json:"endedAt"`
+	// Start is the session's start class, "" when its source records none. The summary counts it;
+	// it decides no match.
+	Start string `json:"-"`
 }
 
 // Candidate is one commit observation and the temporal evidence relating it to a session.
@@ -60,6 +65,9 @@ type Candidate struct {
 	Provenance   string               `json:"provenance"`
 	FilesChanged int64                `json:"filesChanged"`
 	Files        event.FileCategories `json:"files"`
+	// Identity is what the commit's author address is to the clone's configured identity; absent
+	// when no identity was applied. It is a comparison git made, never an address.
+	Identity string `json:"identity,omitempty"`
 	// Changes are the pull requests the forge says hold this commit: absent without pull-request
 	// data, an empty list when no commit list read holds it.
 	Changes []ChangeLink `json:"changes,omitzero"`
@@ -76,8 +84,9 @@ type ChangeLink struct {
 	Privacy    string       `json:"privacy"`
 }
 
-// Result keeps accepted or competing candidates distinct from alternatives a stronger
-// method outranked. Ambiguous candidates are never reduced to a single winner.
+// Result keeps accepted or competing candidates distinct from alternatives: the commits a stronger
+// method outranked and the ones written under another identity. Ambiguous candidates are never
+// reduced to a single winner.
 type Result struct {
 	Session      Session     `json:"session"`
 	Status       string      `json:"status"`
@@ -95,13 +104,20 @@ type Result struct {
 
 // Summary states both candidate coverage and resolved coverage over the same population.
 type Summary struct {
-	Population        int     `json:"population"`
-	Matched           int     `json:"matched"`
-	Ambiguous         int     `json:"ambiguous"`
-	Unmatched         int     `json:"unmatched"`
-	CandidateCovered  int     `json:"candidateCovered"`
-	CandidateCoverage float64 `json:"candidateCoverage"`
-	ResolvedCoverage  float64 `json:"resolvedCoverage"`
+	// Layer is where the coverage figures sit: a candidate says a commit exists near a session,
+	// which is output, and nothing about whether the work held.
+	Layer      layer.Layer `json:"layer"`
+	Population int         `json:"population"`
+	// StartClasses splits Population by how each session was started: every coverage figure is over
+	// all of them, scripted runs included.
+	StartClasses     StartClasses `json:"startClasses"`
+	Matched          int          `json:"matched"`
+	Ambiguous        int          `json:"ambiguous"`
+	Unmatched        int          `json:"unmatched"`
+	CandidateCovered int          `json:"candidateCovered"`
+	// CandidateCoverage and ResolvedCoverage are nil over an empty population: no share exists.
+	CandidateCoverage *float64 `json:"candidateCoverage"`
+	ResolvedCoverage  *float64 `json:"resolvedCoverage"`
 }
 
 // Document is the stable public output of one local attribution pass. Project is "" when no
@@ -122,6 +138,8 @@ type Document struct {
 	// Forge says which commits were recognised as a forge's own and what that did to the
 	// population, so "no forge commit" is never read where detection could not have seen one.
 	Forge Forge `json:"forge"`
+	// ConfiguredIdentity says whether the clone's configured identity was compared with the commits.
+	ConfiguredIdentity ConfiguredIdentity `json:"configuredIdentity"`
 	// Changes is what pull-request data added; nil when the document was built without it.
 	Changes *Changes `json:"changes,omitempty"`
 	Summary Summary  `json:"summary"`

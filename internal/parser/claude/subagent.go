@@ -16,23 +16,10 @@ func SubagentID(path string) string {
 	return strings.TrimPrefix(base, "agent-")
 }
 
-// CoveredAgents is the set of sub-agent ids that have their own transcript file, so
-// SuppressCovered can drop the parent's redundant aggregate for each.
-func CoveredAgents(subagentFiles []string) map[string]struct{} {
-	covered := make(map[string]struct{}, len(subagentFiles))
-	for _, f := range subagentFiles {
-		if id := SubagentID(f); id != "" {
-			covered[id] = struct{}{}
-		}
-	}
-	return covered
-}
-
-// SuppressCovered drops any completed sub-agent aggregate ("agent:<id>") whose <id> has
-// its own transcript file: that file holds the full per-turn usage the parent aggregate
-// only summarizes as its last turn, so counting both would both double-count and, worse,
-// undercount. An aggregate for an id with no file is kept, so pre-subagents-file
-// transcripts still contribute their sub-agent usage.
+// SuppressCovered drops any completed sub-agent aggregate ("agent:<id>") whose <id> is in covered,
+// the sub-agents whose own turns are stored. The aggregate only summarizes the last of those turns,
+// so keeping both would count it twice. An aggregate for any other id is kept: it is then the only
+// record of that run.
 func SuppressCovered(recs []usage.Record, covered map[string]struct{}) []usage.Record {
 	if len(covered) == 0 {
 		return recs

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/assaio/assaio/internal/parser/claude"
+	"github.com/assaio/assaio/internal/paths"
 )
 
 // retentionLine states what limits how far back any report can ever go: not the install date, but
@@ -18,7 +19,7 @@ import (
 //
 // oldest is the earliest claude-code row; a zero time means nothing of its is stored.
 func retentionLine(home string, oldest, now time.Time) string {
-	r := claude.ReadRetention(home)
+	r := claude.ReadRetention(paths.ClaudeSettings(home))
 	line := "claude-code deletes its own transcripts after " + strconv.Itoa(r.Days) + " day(s)" + retentionOrigin(r)
 	if oldest.IsZero() {
 		return line + "; nothing of its is stored yet to compare against that."

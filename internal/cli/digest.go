@@ -99,7 +99,7 @@ func runDigest(cmd *cobra.Command, since string, weekly, dry bool) error {
 		return err
 	}
 	result := digest.Compare(&now, previous, unevaluated)
-	cmd.Print(result.WithPseudonym(projectPseudonym(cfg.Privacy.Anonymize)).Markdown())
+	out(cmd, result.WithPseudonym(projectPseudonym(cfg.Privacy.Anonymize)).Markdown())
 	if dry {
 		return nil
 	}

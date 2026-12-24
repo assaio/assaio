@@ -53,10 +53,10 @@ func runAnalyzeList(cmd *cobra.Command) error {
 		return err
 	}
 	for _, v := range analyze.Validators() {
-		cmd.Printf("%-14s %-32s %s\n", v.Name(), v.Title(), v.Describe())
+		outf(cmd, "%-14s %-32s %s\n", v.Name(), v.Title(), v.Describe())
 	}
 	for _, pc := range sortedPluginConfigs(cfg.Metrics) {
-		cmd.Printf("%-14s %-32s %s\n", metricPluginPrefix+pc.Name, "(exec metric plugin)", pc.Command)
+		outf(cmd, "%-14s %-32s %s\n", metricPluginPrefix+pc.Name, "(exec metric plugin)", pc.Command)
 	}
 	return nil
 }

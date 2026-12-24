@@ -3,6 +3,7 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -64,15 +65,13 @@ func TestDiscoverSubagents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := CoveredAgents(found)
-	if len(ids) != 2 {
-		t.Fatalf("discovered %d sub-agent files %v, want 2 (aa, bb)", len(ids), found)
+	var ids []string
+	for _, path := range found {
+		ids = append(ids, SubagentID(path))
 	}
-	if _, ok := ids["aa"]; !ok {
-		t.Error("missing sub-agent aa")
-	}
-	if _, ok := ids["bb"]; !ok {
-		t.Error("missing nested workflow sub-agent bb")
+	slices.Sort(ids)
+	if want := []string{"aa", "bb"}; !slices.Equal(ids, want) {
+		t.Fatalf("discovered sub-agents %v in %v, want %v", ids, found, want)
 	}
 }
 

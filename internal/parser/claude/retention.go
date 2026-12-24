@@ -3,7 +3,6 @@ package claude
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"runtime"
 )
 
@@ -27,13 +26,14 @@ type Retention struct {
 }
 
 // ReadRetention resolves the effective transcript retention for this machine. Only the two
-// machine-wide files are read: the managed policy, which cannot be overridden, and the user's own.
+// machine-wide files are read: the managed policy, which cannot be overridden, and the user's own,
+// userSettings -- the settings.json of the config directory whose transcripts are read.
 // A project's .claude/settings.json can narrow it further for work inside that repository, and is
 // deliberately not consulted here -- doctor answers for the machine, and reporting one repository's
 // setting as the machine's would be a claim about history that other repositories do not share.
-func ReadRetention(home string) Retention {
+func ReadRetention(userSettings string) Retention {
 	// Managed policy wins over the user's file, which is the order Claude Code applies.
-	for _, path := range []string{managedSettingsPath(), filepath.Join(home, ".claude", "settings.json")} {
+	for _, path := range []string{managedSettingsPath(), userSettings} {
 		if path == "" {
 			continue
 		}
@@ -48,7 +48,7 @@ func ReadRetention(home string) Retention {
 // forcing the default: the caller then goes on to the next file in the chain, which is what Claude
 // Code itself does with a file it cannot parse.
 func cleanupDays(path string) (int, bool) {
-	raw, err := os.ReadFile(path) //nolint:gosec // path is one of two derived locations -- the platform's managed-policy file or $HOME/.claude/settings.json -- never a caller's string.
+	raw, err := os.ReadFile(path) //nolint:gosec // path is one of two derived locations -- the platform's managed-policy file or the settings.json of the Claude Code config directory.
 	if err != nil {
 		return 0, false
 	}

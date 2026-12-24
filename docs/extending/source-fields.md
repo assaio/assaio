@@ -37,11 +37,11 @@ inferred from an unambiguous name. Ambiguous fields are skipped for that reason.
 | `isSidechain`, `attributionSkill`, `attributionAgent` | extracted | Delegation share and the skill / sub-agent split. |
 | `message.usage.cache_creation.ephemeral_5m_input_tokens` / `ephemeral_1h_input_tokens` | extracted (v0.12) | The cache TTL tier, on every assistant turn. 59.7% of the audited corpus's cache-write tokens bought the 1-hour lifetime, which bills at 1.6x the 5-minute rate, so reading it raised the cache-write cost component by 35.8%. Signal `ai.tokens.cache_write_1h`. |
 | `message.diagnostics.cache_miss_reason.type` | extracted (v0.12) | Six documented-by-vocabulary reasons a prompt cache missed (`messages_changed`, `model_changed`, `previous_message_not_found`, `system_changed`, `tools_changed`, `unavailable`). `cache-hygiene` names the top one, turning a cache rate into a cause. Signal `ai.cache.miss_reason`. |
-| `toolUseResult.userModified` | **skipped — worth extracting** | The human edited what the AI wrote. A direct correction signal where `rework` has only a proxy (`B111`). |
+| `toolUseResult.userModified` | **skipped — value never varies in this corpus** | Proposed as a direct sign that a person edited what the AI wrote, where `rework` gives only a proxy. The field is common but always `false`. It was `true` in 0 of 5,706 transcripts, so the signal would always be zero. A corpus with a `true` value would reopen `B111`. |
 | `toolUseResult.toolStats.{readCount,searchCount,bashCount,editFileCount,otherToolCount}` | **skipped — accounting undecided** | The sub-agent's own purpose split, already in the log. Populating it means also setting `ToolCalls`, which would double-count against the parent turn — the open half of `B78`. |
 | `attributionPlugin`, `attributionMcpServer`, `attributionMcpTool` | **skipped — worth extracting** | Two more attribution dimensions beside skill and sub-agent, on a third of all turns (`B112`). |
 | `version` | **skipped — worth extracting** | The Claude Code build that wrote the line, on every turn. The harness-version cohort input (`B96`) is already on disk (`B112`). |
-| `message.stop_reason` | **skipped — worth extracting** | Why generation stopped; `max_tokens` marks a truncated answer (`B113`). |
+| `message.stop_reason` | extracted (step timeline only) | Why generation stopped. `end_turn` and `stop_sequence` give the step outcome `ok`. `max_tokens` marks a `truncated` answer and appeared in 5 of 5,706 transcripts (`B113`). `tool_use` leaves the outcome unstated because the calls carry their own outcomes. Signal `ai.step.outcome`. No usage-record field holds it. |
 | `toolUseResult.interrupted` | **skipped — worth extracting** | A command the human cut short (`B113`). |
 | `message.content[].thinking` | skipped — no count exists | Thinking blocks are present, but Claude publishes no thinking **token** count, and inferring one from text length would be a fabricated number. What is honestly derivable is a share of turns that carried one — a different signal from `ai.tokens.reasoning`, and not one the catalog declares today. |
 | `effort` | skipped — undocumented | Appears on most turns; the vendor documents neither its vocabulary nor whether it is a request or an outcome. Named in `B113` as research, not as an extraction. |
@@ -118,9 +118,10 @@ the discovery glob, and neither has a token field.*
 | `sessionId`, `timestamp`, `model`, `tokens.{input,output,cached,thoughts,tool,total}` | extracted | Every token signal, per the shape `testdata/session.jsonl` captures. |
 | `type`, `source`, `status`, `step_index`, `content`, `thinking`, `error`, `error_code`, `truncated_fields`, `projectHash`, `startTime`, `workspace`, `$set.*` | **not classified — the corpus does not contain the parsed shape** | The chat files this install writes carry none of the token fields above. Either the recording moved, or these files were never the token source. Until that is settled the fields are not classified, because guessing which of two formats is current is exactly what this audit refuses to do (`B110`). |
 
-The second row warns about assaio, not Gemini: this source yields **2 discovered files and 0
-records** here. No drift canary fires because each needs at least 20 files, which a two-file source
-cannot provide. `B110` covers both issues.
+The second row warns about assaio, not Gemini. On this machine the source yielded **2 discovered
+files and 0 records**. The `barren` canary fires when files are found and no run on record has read
+a usage record from them. It has no minimum sample size. `B110` remains open only for the format
+question. A real capture is needed to tell which of the two formats is current.
 
 ## Cline
 

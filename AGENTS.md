@@ -15,19 +15,21 @@ Roadmap: `ROADMAP.md` · Architecture decisions: `docs/adr/` · Documentation ma
 API-equivalent estimated costs and inspect local delivery evidence. Adoption means observed
 sessions, active days and tool/project breadth, not an employee-wide percentage. It does not
 establish causal productivity, ROI, time saved or individual performance.
-This repository ships one binary, `assaio-agent`: an offline-first CLI (Go, embedded
-SQLite) that reads the local session logs of Claude Code, Codex CLI, Gemini CLI, GitHub
-Copilot CLI, Cline, and Antigravity CLI (activity only — its format publishes no token counter,
-so token and cost figures exclude it) and turns them into reports (`report`, `effectiveness`,
-`reprice`), diagnostics (`analyze`, `check`, `doctor`, `status`), local session→commit
-evidence (`evidence`, whose explicit `--github` reads bounded PR, review, latest-head check and
-separate historical suite/run observations through the user's own `gh`), and the self-contained
-Assay HTML dashboard. Delivery observations describe PRs, not AI session outcomes, and stay
-local and ephemeral, outside sync and dashboards. Out-of-tree exec plugins extend it in any
-language — parsers via `plugins:` (ADR 0003), metrics via `metrics:` (ADR 0004), rules gating
-`check` via `rules:` (ADR 0005). A team-server MVP (`serve` + `sync`) pools usage on self-hosted
-infrastructure; deeper org-wide survival/bug/quality analytics remain future roadmap — see
-`ROADMAP.md`.
+This repository ships one binary, `assaio-agent`, an offline-first CLI written in Go with
+embedded SQLite. It reads local session logs from Claude Code, Codex CLI, Gemini CLI, GitHub
+Copilot CLI, Cline and Antigravity CLI. Antigravity CLI records activity only. Its format has no
+token counter, so token and cost figures exclude it. The CLI produces reports (`report`, `effectiveness`,
+`reprice`), diagnostics (`analyze`, `check`, `doctor`, `status`) and the self-contained Assay HTML
+dashboard. `export` writes a window's stored records as a versioned NDJSON snapshot (ADR 0027).
+`evidence` reports local session→commit candidates and sets aside commits written under a git
+identity other than the clone's configured one (ADR 0026). Its explicit `--github` flag reads
+bounded PRs, reviews, raw review dismissals (ADR 0025), latest-head checks and separate historical
+suite/run observations through the user's own `gh`. Delivery observations describe PRs and never
+establish AI session outcomes. They stay local and ephemeral, outside sync and dashboards
+(ADR 0020). Out-of-tree exec plugins in any language provide parsers via `plugins:` (ADR 0003),
+metrics via `metrics:` (ADR 0004) and rules gating `check` via `rules:` (ADR 0005). The team-server
+MVP (`serve` + `sync`) pools usage only on self-hosted infrastructure. See `ROADMAP.md` for
+milestones and gates.
 
 ## Hard rules (long form: `CONTRIBUTING.md`)
 
@@ -99,18 +101,15 @@ infrastructure; deeper org-wide survival/bug/quality analytics remain future roa
 cmd/assaio-agent/        CLI entrypoint (report, analyze, dashboard, serve, sync, …)
 internal/analyze/        one-file-per-metric validator framework behind assaio analyze
 internal/calibration/    conservation and metamorphic checks over a real corpus
-internal/attribution/    local session→commit candidates plus their conformance corpus (ADRs 0010, 0018)
+internal/attribution/    local session→commit candidates plus their conformance corpus (ADRs 0010, 0018, 0026)
 internal/cli/            command wiring and flag handling; one file per command
 internal/config/         defaults + YAML file + ASSAIO_-prefixed env vars
 internal/dashboard/      builds + renders the offline Assay HTML dashboard
 internal/digest/         what moved since the last digest, and how comparable the two runs are
-internal/docs/           the projection of every live register into one reference, and the
-                         check that fails the build when a published surface disagrees with it
-internal/drift/          canaries judging each source against its own history, and one against
-                         an absolute condition
-internal/event/          the canonical observation contract of the evidence graph (ADR 0007),
-                         for the domains with no store row of their own (ADR 0016)
-internal/github/         reads bounded repository PR/review/head-check and independent suite/run history through the user's own gh (ADR 0022–0024)
+internal/docs/           the projection of every live register into one reference, and the check that fails the build when a published surface disagrees with it
+internal/drift/          canaries judging each source against its own history, and one against an absolute condition
+internal/event/          the canonical observation contract of the evidence graph (ADR 0007), for the domains with no store row of their own (ADR 0016)
+internal/github/         reads bounded repository PR/review/head-check and independent suite/run history through the user's own gh (ADR 0022–0025)
 internal/humanize/       shared count/money formatters every surface renders through
 internal/i18n/           the translatable catalog: dashboard chrome, statusline, explain
 internal/ingest/         discovers session files, parses them, upserts into the store
@@ -124,11 +123,11 @@ internal/parser/codex/   parses Codex CLI rollout logs into usage records and st
 internal/parser/copilot/ parses GitHub Copilot CLI session events into usage records
 internal/parser/gemini/  parses Gemini CLI chat logs into usage records
 internal/paths/          resolves data/config/tool-log filesystem locations
-internal/plugin/         runs out-of-tree exec plugins (parser, metric, rule protocols),
-                         validating everything at the boundary
+internal/plugin/         runs out-of-tree exec plugins (parser, metric, rule protocols), validating everything at the boundary
 internal/pricing/        loads the vendored LiteLLM price table, prices usage records
 internal/pseudonym/      the stable label every export boundary renders a chosen name through
 internal/projectid/      resolves a session's cwd to its git repository root, subpath and local key
+internal/prose/          escapes and renders terminal text as HTML for the dashboard and share page
 internal/recommend/      typed experiment records: evidence, rollback, follow-up (ADR 0015)
 internal/reconcile/      compares a vendor's own export against the local estimate
 internal/report/         aggregates stored usage into priced rows; renders table/JSON/CSV
@@ -136,6 +135,7 @@ internal/reprice/        prices the window's own turns against another entry in 
 internal/server/         self-hosted team server: usage collection + served dashboard
 internal/share/          the postable artifact: structural redaction, quoted figures (ADR 0014)
 internal/signal/         the catalog of what assaio can report, and what data supports it
+internal/snapshot/       versioned NDJSON for a window's stored records via `export` (ADR 0027)
 internal/store/          embedded SQLite persistence for usage records
 internal/survival/       directional local outcome check against git blame
 internal/threshold/      published figures a verdict may rest on, each with its expiry

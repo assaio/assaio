@@ -28,10 +28,11 @@ type Result struct {
 	SurvivalRate float64
 	Commits      int // commits in the window
 	Files        int // window-touched files successfully blamed
-	// Unreadable is window-touched files git could not blame. A deleted or renamed-away path
-	// legitimately did not survive, but so does a path this build failed to name, and the two
-	// are indistinguishable from here -- so the count is reported beside the rate rather than
-	// folded into it, the same skip-and-count policy every parser in this repo follows.
+	// Unreadable is window-touched paths git could not blame at HEAD: deleted, renamed away, or
+	// failed to read, which are indistinguishable from here. Lines added under them stay in
+	// GitAdded and none of them count as Surviving under that path. Taking them out of the
+	// denominator would hide every deletion, and would divide a renamed file's survivors,
+	// which blame finds under the new path, by lines no longer counted.
 	Unreadable int
 	// Changed is what those commits touched, by category rather than by path: a window that
 	// only moved documentation is a different fact from one that rewrote source, and the
@@ -151,13 +152,12 @@ type blameTally struct {
 // commit is in the window -- window-authored lines still in the tree. A merge's lines are
 // counted apart from the rest: numstat never reported them as added, so counting them as
 // survivors would divide by a total they were never in. A file git cannot blame is skipped
-// and counted: a deleted or renamed-away path legitimately did not survive, but a path this
-// build failed to read did not fail to survive, and the rate must not present the second as
-// the first without saying how many there were.
+// and counted: a failed read lowers the rate exactly as a deletion does, so the reader has to
+// be told how many paths could be either.
 func survivingLines(ctx context.Context, root string, files []string, inWindow map[string]bool) (blameTally, error) {
 	var t blameTally
 	for _, f := range files {
-		hashes, blameErr := vcs.Blame(ctx, root, f)
+		lines, blameErr := vcs.Blame(ctx, root, f)
 		if blameErr != nil {
 			if ctx.Err() != nil {
 				return t, ctx.Err()
@@ -166,14 +166,14 @@ func survivingLines(ctx context.Context, root string, files []string, inWindow m
 			continue
 		}
 		t.files++
-		for _, h := range hashes {
+		for h, n := range lines {
 			merge, ok := inWindow[h]
 			switch {
 			case !ok:
 			case merge:
-				t.merged++
+				t.merged += n
 			default:
-				t.surviving++
+				t.surviving += n
 			}
 		}
 	}

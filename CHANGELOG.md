@@ -33,6 +33,181 @@ Discussion.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-24
+
+### Breaking
+
+- **`evidence`** checks authors against this clone's `user.email` by default ([ADR 0026](docs/adr/0026-configured-git-identity.md)).
+  Other addresses yield `identity: other` alternatives. GitHub squashes and web edits compete as `unknown`.
+  Shared repositories can now show `other-identity-commits-only` for unmatched sessions. Discard local
+  `session-commit/v2` documents (now `session-commit/v4`) and `--github` v3 documents (now `session-commit/v5`).
+  Compare coverage only within the same clone and `configuredIdentity.basis`. Skip the check with
+  `--no-identity` ([correction](docs/corrections.md#evidence-offered-a-teammates-commit-as-the-users)).
+- **`evidence`** reports `candidateCoverage` and `resolvedCoverage` over no sessions as `null` in JSON
+  and `—` in text, formerly `0` and `0% (0/0)`. Below 5 pull requests the request-changes share shows
+  counts alone in text. Its JSON `value` is `null` with reason `too-few-observations-for-a-share`.
+  Scripts must accept `null` and look for `sessions:` on the status line, formerly `outcomes:`.
+- **`report --format json|csv`** replaces `0` with JSON `null` or an empty CSV cell for `in`, `out`,
+  `cache_read`, `cache_write` and `reasoning` when no source in the row records that counter. Antigravity
+  CLI records none, Codex and Gemini CLI omit cache writes, and Claude Code and Cline omit reasoning.
+  Treat these cells as unknown. The new last CSV column and JSON field `out_reasoning_counted` gives
+  the part of `out` from sources that count reasoning tokens
+  ([correction](docs/corrections.md#an-absent-figure-was-printed-as-zero)).
+- **`session-taxonomy`, `turn-efficiency`, `context`, `rhythm`, `adoption`** (sessions per active day),
+  **`status`** (session line) and **`share`** (session figures) use only terminal sessions when present.
+  This excludes scripts, SDK runs and missing starts (Gemini CLI, Copilot CLI, Cline, Antigravity CLI).
+  Otherwise only sessions without a readable start count, possibly including scripts. Recorded editor
+  or desktop starts alone give `—`. Caveats count exclusions by reason and, outside `share`, name
+  unrecognised starts. No setting restores the old scope ([correction](docs/corrections.md#session-figures-pooled-scripted-runs-with-a-persons-sessions)).
+- **`subscription-fit`** reports usage at public API prices as `usage / plan price`, formerly `value multiple`.
+  Update scripts matching JSON `read.key` (`neutral` replaces `good` above 1x and `watch` below) or
+  labels (`ABOVE PLAN` and `BELOW PLAN` replace `PAYING OFF` and `WATCH`). Below 1x with unpriced
+  tokens, the ratio is a floor labelled `REPORTED`. Nothing ranks or promotes on this ratio.
+  `digest` reports no verdict change when usage crosses the plan price
+  ([correction](docs/corrections.md#the-plan-ratio-was-called-a-saving)).
+- **All commands** write results to stdout and notes, warnings, hints, progress and prompts to stderr.
+  `version`, `statusline`, `digest`, `explain` and `survival` previously sent results to stderr, leaving
+  pipes and redirects empty. Read stdout in scripts that captured stderr or used `2>&1`.
+- **`reconcile`** now stops on non-USD or mixed currencies, empty exports, exports with no readable
+  rows, missing columns named by `--map` or no dates in common with the window. Fix the export or
+  `--map`, or widen `--since`.
+- **`digest`** ignores comparisons saved by earlier versions, including v0.39.0. The first run after
+  upgrading reports a first run. The next run compares again.
+- **`clear --all`** empties the per-source ingest history `doctor` uses to detect source changes and
+  rewrites the store to remove deleted bytes. If another process is using the store, the command exits
+  non-zero and reports that the records are deleted but their bytes remain until `assaio-agent compact`
+  succeeds. `compact` also fails in that case instead of printing a size. Other clear scopes leave
+  deleted bytes in the file and say so.
+
+### Added
+
+- **`export`** (`B211`) writes a window as `assaio.snapshot/v1` NDJSON. A manifest precedes usage,
+  session and optional `--steps` rows. Unknowns are `null`. `privacy.anonymize` defaults to pseudonyms
+  ([ADR 0027](docs/adr/0027-analytical-snapshot.md), [guide](docs/export.md)).
+- **`evidence`** (`B230`, [ADR 0026](docs/adr/0026-configured-git-identity.md)) filters candidates without
+  ranking them or raising confidence. Your other addresses count as other identities. Only GitHub is
+  recognised as a forge. `configuredIdentity` gives two counts and no address. See Breaking.
+- **`evidence`** reports session starts in `summary.startClasses` as `terminal`, `scripted`,
+  `unrecognized`, `mixed` or `startless`. Coverage still includes all five classes.
+- **`rhythm`** reports `weekend` as a separate share of the same sessions. Weekend sessions still
+  count towards off-hours. Previously the weekend share appeared only in a note.
+- **`doctor` and `init`** list `.claude` and `.claude-*` directories in your home directory that no
+  configured root reads. Set `sources.claude` to the full list of Claude Code config directories.
+- `evidence --github` captures now include a dismissed changes-requested review, a dismissal with a
+  null review and pull requests with over 100 dismissals. The nonrandom sample supports no rate or
+  new figure. `B232` remains open for the other checks.
+
+### Changed
+
+- **`model-right-sizing`** flags fewer premium turns. Only turns without tool calls qualify because a
+  call can do the work. It pools turns but lists terminal, sub-agent, script and other counts separately
+  ([correction](docs/corrections.md#session-figures-pooled-scripted-runs-with-a-persons-sessions)).
+- **`adoption`** uses tokens instead of AI lines for its week-over-week trend. “Broad” requires enough
+  sessions across more than one project. It gives no verdict when the trend is unavailable and usage
+  is not broad.
+- **`effectiveness`, `survival`, `evidence`, `status` and the `--compare` table** state the measurement
+  layer of their figures.
+- **`backfill`** takes longer once after the store applies `0016_covered_subagent.sql` and
+  `0017_single_compaction_step.sql` on first open. It rereads every Claude Code transcript still on
+  disk. Large `restated-down=` and `steps-changed=` counts on that run reflect the corrections.
+- **`clear --older-than`** must be repeated if the first `backfill` restores history pruned under
+  v0.39.0 from transcripts still on disk. If you use two Claude Code config directories, list both
+  under `sources.claude` and run `backfill --full`. Until then, corrections that lower stored figures
+  cannot take effect.
+- **`clear`** without `--yes` previews what the scope would delete, then exits with an error without
+  deleting anything. `--labels` on its own is unchanged.
+- Updated go-pretty v6.8.3 → v6.9.6, koanf/v2 v2.3.7 → v2.4.1, pflag v1.0.10 → v1.1.0, goldmark
+  v1.8.6 → v1.8.8, SQLite v1.60.1 → v1.64.0 and x/text v0.42.0 → v0.45.0. Updated GitHub Actions pins.
+- **Prices, 2026-12-24** (102 models added, 7 repriced, 0 removed). Rates rose for `daybreak-blue-latest`,
+  `global.openai.gpt-5.6-sol`, `gpt-5.6`, `gpt-5.6-sol`, `gpt-daybreak-blue-latest`, `us.openai.gpt-5.6-sol`.
+  `qwen.qwen3-next-80b-a3b` input fell. Current rates reprice stored usage as API-equivalent estimates.
+
+### Fixed
+
+- **Claude Code sub-agents** could count twice. Stored steps identify sub-agents with stored turns,
+  keeping parent summaries out even after transcript deletion. If an earlier version stored the turns
+  and the transcript is gone and the steps have expired, duplicates remain and rereading the parent
+  can add one ([correction](docs/corrections.md#a-sub-agent-was-counted-twice-after-its-transcript-was-deleted)).
+- **Claude Code compactions** now count once. Counting both log lines inflated per-session counts and
+  compaction figures in `recovery`. The share of sessions with any compaction was unaffected.
+  Migration 0017 removes the second of two adjacent compaction steps. Stored counts change only when
+  the transcript is reread. Missing transcripts leave doubled counts in place
+  ([correction](docs/corrections.md#compactions-with-lines-between-their-markers-were-counted-twice)).
+- **Log readers** skip and count lines over 16 MiB, then read the rest of the file. Previously they
+  lost the rest of the file, which could lower Codex token totals
+  ([correction](docs/corrections.md#an-over-long-log-line-dropped-the-rest-of-the-file)).
+- **Codex rollouts** stored directly in `archived_sessions/` are now read
+  ([correction](docs/corrections.md#archived-codex-sessions-were-never-read)).
+- **assaio** uses `CLAUDE_CONFIG_DIR` as the default root for Claude Code logs when set. `doctor`
+  reads Claude Code's retention setting from the same directory.
+- **`backfill`** no longer lowers a row just because it reads a shorter copy of a response. Only a
+  rebuild covering every log of a source can lower counts of lines, edits, tool calls or compactions.
+  A rebuild takes `--full` or a new version's first run over that source. Counts can still fall if
+  the complete transcript was deleted and only a cut copy remains. Other runs can raise activity
+  counts but never lower them, update step rows, fill in missing names and move times earlier.
+  For built-in sources other than Claude Code they also replace names and times with what the log
+  states. No run lowers token counts. `backfill` names any file blocking a rebuild. `restated-down=`,
+  `identity-changed=` and `steps-changed=` count only rows or steps that end the run changed
+  ([correction](docs/corrections.md#a-second-transcript-lowered-a-stored-turn)).
+- **`reconcile`** accepts commas only in amounts shaped like `1,234.56`. It counts `12,50` as skipped
+  instead of reading 1250. It no longer adds different currencies or misses the first column after a
+  UTF-8 byte-order mark ([correction](docs/corrections.md#reconcile-misread-amounts-and-currencies)).
+- **`reconcile`, `reprice --plan`, `pricing.monthly_subscription_cost` and `pricing.effective_per_token`**
+  reject `NaN` and infinite amounts.
+- **`survival`** counts a file moved up a directory once. Counting it twice could give rates above 100%.
+  The note now correctly says lines under unreadable paths count as not surviving under that name
+  ([correction](docs/corrections.md#survival-said-unreadable-files-were-outside-the-rate)).
+- **`evidence --github`** keeps your commits after `pull --rebase` and `rebase --continue`. It previously
+  dropped them as made outside the clone
+  ([correction](docs/corrections.md#evidence-dropped-commits-rewritten-by-a-pull-or-rebase)).
+- **`cache-hygiene`** (cache writes), **`digest`** (tokens and lines), **`statusline`** and **`share`** (tokens)
+  and dashboard subpaths (lines) show `—` for figures no source records. `digest` explains unavailable
+  tables instead of “Nothing moved.” ([correction](docs/corrections.md#an-absent-figure-was-printed-as-zero)).
+- **`--compare`** in `report` and `effectiveness` withholds changes if either side is absent or a group
+  includes a source whose history starts after day one of the earlier window. It names the source and
+  start date. With 30 days stored, `--since 30d --compare` shows no changes.
+- **`clear --all`** deletes rows archived by upgrades from before v0.12, including project names,
+  branches and session ids. `clear` explains what `backfill` can restore. `serve migrate-sync` works
+  after the archive table has been dropped.
+- Concurrent store opens no longer race to apply an upgrade. Two `digest` windows saved in the same
+  second no longer overwrite each other.
+- The team dashboard no longer scans the whole usage table for cache-miss reasons on every request.
+- **`doctor`, `explain` and `reprice`** clarify that every request uses the base rate. For models with
+  higher long-context rates, this understates cost above the threshold.
+- **`backfill`** ignores dangling log symlinks. They no longer increase `failed=` or block corrections.
+  The next `backfill` finishes an interrupted `backfill --full`.
+- **`share`** names the figures its session scope covers. The card omits a session share if the report
+  withholds it or even one counted session comes from a source that does not record it. Lines about
+  sessions starting on weekends or outside 8:00-18:00 Monday to Friday appear only when at least seven
+  days of history lie behind the window.
+
+### Removed
+
+- **`subscription-fit`** drops the “vs API” amount and “saved vs API”. It keeps the plan price,
+  API-equivalent estimate and ratio. It and `share` drop payoff claims that assumed you'd buy the
+  same usage at API prices ([correction](docs/corrections.md#the-plan-ratio-was-called-a-saving)).
+- **`share`** drops the claim that you approved almost all tool calls. No source records approval.
+  The card describes the sub-agent share as a share of tokens instead of work
+  ([correction](docs/corrections.md#the-plan-ratio-was-called-a-saving)).
+- **`rework`** and the dashboard quality note drop the promise of a later “server stage”. No built-in
+  figure on that page measures quality, such as survival on the main branch or bug impact.
+
+### Security
+
+- **`assaio-agent`** now builds with Go 1.27.5. Upgrade v0.39.0 binaries built with Go 1.27.2.
+  `govulncheck` found six reachable standard-library advisories on Go 1.27.2, including GO-2026-6859
+  (`net/http`) and GO-2026-6809 (`crypto/x509`). It reports none on Go 1.27.5.
+- Updated site-deployment tooling from Wrangler 4.149.0 to 4.177.0 and updated its transitive
+  dependency undici, which had open advisories. The `assaio-agent` binary excludes this tooling.
+- **`survival`** no longer receives file lines from `git blame`. It used to receive every line
+  alongside commit metadata and discard everything except the hash. It never stored, printed or sent
+  a line. It still receives and discards author and committer names, e-mails and times, the commit
+  subject and the file name. It keeps the line count per commit hash for the tally. A line of 1 MiB
+  or more used to stop the read. The file's added lines stayed in the total and none counted as
+  surviving. Counting their surviving lines can reduce the number of unreadable paths and raise the
+  rate. The figures for all other files are unchanged
+  ([correction](docs/corrections.md#survival-counted-files-with-a-very-long-line-as-unreadable)).
+
 ## [0.39.0] - 2026-10-11
 
 ### Added
@@ -1996,7 +2171,8 @@ Discussion.
 - Cost honesty throughout: every `$` disclosed as an estimate at public
   pay-as-you-go API prices; unpriced models render an honest blank, never a fake `$0`.
 
-[Unreleased]: https://github.com/assaio/assaio/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/assaio/assaio/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/assaio/assaio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/assaio/assaio/releases/tag/v0.39.0
 [0.38.0]: https://github.com/assaio/assaio/releases/tag/v0.38.0
 [0.37.0]: https://github.com/assaio/assaio/releases/tag/v0.37.0

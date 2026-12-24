@@ -41,6 +41,9 @@ func TestSurvivalNamesTheChurnStudyItIsNotBeingGradedAgainst(t *testing.T) {
 			t.Fatalf("survival output missing %q:\n%s", want, got)
 		}
 	}
+	if !strings.Contains(got, "It measures no bugs") || strings.Contains(got, "server stage") {
+		t.Errorf("survival must say what it does not measure, and promise nothing about a later version:\n%s", got)
+	}
 	if strings.Contains(got, "Line: GitClear") {
 		t.Fatalf("survival output draws a line from a study that measures something else:\n%s", got)
 	}

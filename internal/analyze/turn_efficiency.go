@@ -8,13 +8,14 @@ import (
 
 	"github.com/assaio/assaio/internal/humanize"
 	"github.com/assaio/assaio/internal/parser"
+	"github.com/assaio/assaio/internal/store"
 )
 
 const (
 	turnEffName      = "turn-efficiency"
 	turnEffTitle     = "Turn Efficiency"
-	turnEffDescribe  = "Getting more per prompt: one-shot rate, median turns per code-producing session, and output tokens per turn."
-	turnEffHowToRead = "These are prompting-efficiency signals, not quality. A session that lands an edit in a turn or two is efficient; a long session can be deliberate, careful work. Task size is invisible here, so read it directionally, never as a per-person score."
+	turnEffDescribe  = "For code-producing sessions (at least one recorded file edit), shows the one-shot rate (share with at most 2 turns in all), median turns per session and median output tokens per turn."
+	turnEffHowToRead = "One-shot means a recorded file edit and at most 2 turns in all. The log shows neither task size nor quality and cannot tell an easy task from a good prompt. Long sessions can be deliberate, careful work. Rates are directional, never grades or personal scores."
 	// turnEffOneShotMax is the turn count at or below which a code-producing session is one-shot.
 	turnEffOneShotMax = 2
 	// turnEffMinCodeSessions is the floor below which the one-shot rate is too thin to read.
@@ -40,7 +41,8 @@ func (turnEffValidator) Analyze(in Input) Result {
 	// code-producing" judges prompting from a field the tool never kept; and turns, since
 	// every figure below divides by them and a source that totals a session would make each
 	// one read as landing in no turns at all.
-	edited, coverage := sessionsAnswering(in.Sessions, parser.SignalEditsCount, parser.SignalTurnsCount)
+	scope := ScopeSessions(in.Sessions)
+	edited, coverage := scope.answering(parser.SignalEditsCount, parser.SignalTurnsCount)
 	r.covering(coverage)
 	var codeSessions, oneShot int64
 	var codeTurns, outPerTurn []float64
@@ -62,7 +64,10 @@ func (turnEffValidator) Analyze(in Input) Result {
 		}
 	}
 	if codeSessions == 0 {
-		r.noData("code-producing sessions", turnEffEmptyTakeaway(len(edited)))
+		r.noData("code-producing sessions", turnEffEmptyTakeaway(&in, &scope, len(edited)))
+		if len(in.Sessions) > 0 {
+			r.Caveats = []string{scope.Caveat("this verdict")}
+		}
 		return r
 	}
 	r.restsOn(int(codeSessions), "code-producing sessions")
@@ -83,38 +88,54 @@ func (turnEffValidator) Analyze(in Input) Result {
 		// this figure rests on a narrower basis than the two beside it: the sessions whose
 		// source also counts output tokens. Left to the shared envelope, the dash here read as
 		// an ordinary empty rather than as a third capability the window does not have.
-		basisFigure("output/turn", medianOutputPerTurn(outPerTurn), "median tokens", len(outPerTurn)),
+		outputPerTurnFigure(in.Sessions, outPerTurn),
 	}
-	r.Takeaway = turnEffTakeaway(enough, oneShotRate, medianAt50(codeTurns))
-	r.Caveats = []string{"Task size is invisible in logs, so a low one-shot rate can mean hard problems, not weak prompting -- directional only."}
+	r.Takeaway = turnEffTakeaway(scope.Noun(), enough, oneShotRate, medianAt50(codeTurns))
+	r.Caveats = []string{
+		scope.Caveat("every figure here"),
+		"Task size is invisible in logs, so a low one-shot rate can mean hard problems, not weak prompting -- directional only.",
+	}
 	if enough {
 		r.Caveats = append(r.Caveats, unsourcedLine("a one-shot rate", ownHistoryWouldSettleIt))
 	}
 	return r
 }
 
-// turnEffEmptyTakeaway separates a window whose sessions edited nothing from one whose
-// sources never record an edit -- the second says nothing about how anyone prompts.
-func turnEffEmptyTakeaway(edited int) string {
-	if edited == 0 {
-		return "No source in this window records file edits, so prompting efficiency cannot be read from it."
+// turnEffEmptyTakeaway separates a window whose counted sessions edited nothing from one that
+// counts no session able to say so -- the second says nothing about how anyone prompts.
+func turnEffEmptyTakeaway(in *Input, scope *SessionScope, edited int) string {
+	switch {
+	case len(in.Sessions) == 0:
+		return "No sessions in this window."
+	case edited == 0:
+		return scope.nothingAnswers(in.Sessions, "records file edits and turns", "the one-shot rate is unavailable",
+			parser.SignalEditsCount, parser.SignalTurnsCount)
+	default:
+		return "Among the counted " + scope.Noun() + " from sources that record both file edits and turns, none had a recorded file edit in this window."
 	}
-	return "No code-producing sessions in this window."
 }
 
-// medianOutputPerTurn renders the median output-tokens-per-turn. The empty case belongs to
-// basisFigure, which prints the dash together with the reason for it; returning a bare "—"
-// here would state the absence without naming what caused it.
-func medianOutputPerTurn(outPerTurn []float64) string {
-	sort.Float64s(outPerTurn)
-	return humanize.Count(int64(medianAt50(outPerTurn)))
+// outputPerTurnFigure renders the median output tokens per turn of the code-producing sessions, a
+// narrower population than the scope's, so its absence names them rather than the scope.
+func outputPerTurnFigure(all []store.SessionRow, outPerTurn []float64) Figure {
+	f := Figure{Label: "output/turn", Value: "—"}
+	switch {
+	case len(outPerTurn) > 0:
+		sort.Float64s(outPerTurn)
+		f.Value, f.Note = humanize.Count(int64(medianAt50(outPerTurn))), "median tokens"
+	case !canRecord(all, parser.SignalTurnsCount, parser.SignalTokensOutput):
+		f.Note = "no source here records both turns and output tokens"
+	default:
+		f.Note = "no counted session with edits comes from a source that records both turns and output tokens"
+	}
+	return f
 }
 
-func turnEffTakeaway(enough bool, oneShotRate, medianTurns float64) string {
+func turnEffTakeaway(noun string, enough bool, oneShotRate, medianTurns float64) string {
 	if !enough {
-		return "Too few code-producing sessions this window to read a one-shot rate."
+		return "Among the counted " + noun + " from sources that record both file edits and turns, at least one but fewer than 5 had a recorded file edit. That is too few to assess the one-shot rate."
 	}
-	return humanize.Percent(oneShotRate) + " of code-producing sessions landed in " +
-		strconv.Itoa(turnEffOneShotMax) + " turns or fewer, and the median took " +
-		strconv.FormatFloat(medianTurns, 'f', 0, 64) + ". Whether that is efficient prompting or harder work is not something a log can tell apart, so no rate here is graded."
+	return humanize.Percent(oneShotRate) + " of code-producing " + noun + " took " +
+		strconv.Itoa(turnEffOneShotMax) + " turns or fewer. The median was " +
+		strconv.FormatFloat(medianTurns, 'f', 0, 64) + ". A log cannot tell good prompting from an easier task, so no rate here is graded."
 }

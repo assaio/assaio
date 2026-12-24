@@ -111,24 +111,36 @@ One embedded SQLite file, opened by `store.Open` (WAL, migrations applied on ope
 insert is idempotent on `(tool, dedupe_key)`, and the three entry points differ in what a
 *duplicate* is allowed to do:
 
-- `Store.InsertLocal` — for files this store read itself. A duplicate is handed to
-  `restateActivitySQL`: token counts take `MAX(stored, offered)` because they are the
-  vendor's own figure read off an append-only log; every count assaio *derived* is assigned
-  so a corrected attribution rule can reach history. A name (model, skill, agent, cache-miss
-  reason, entrypoint, branch, project) is replaced only when a re-read states one. For
-  Claude Code, whose responses a forked sub-agent can replay into a second transcript, the
-  time takes the earliest line that carries the response; other sources assign it. A project
-  resolved for a directory that no longer exists is never written over a stored one. Changes
-  are counted before restatement (`restate_watch.go`): a figure moved **down**
-  (`restated-down`), an identity replaced (`identity-changed`) or kept against a blank
-  (`identity-kept`), or a step changed (`steps-changed`). From the store's side, a fix and a
-  parser regression look identical, so it reports the counts rather than inferring the
-  cause.
+- `Store.NewLocalRun` — one pass over the files of a source this store reads itself.
+  `Store.InsertLocal` is a whole pass in one call. Token counts always take
+  `MAX(stored, offered)`. The pass determines whether a derived count can fall.
+  - Before parsing the first file, `startsRebuild` in `internal/ingest/rebuild.go` checks
+    both intent and coverage. A rebuild requires `backfill --full` or the first pass of a
+    build that has recorded no input for the source. Every input must open. No other input
+    the store has read for that tool may remain on disk outside the pass. A rebuild marks
+    its inputs unread before writing. An interrupted rebuild records none as read, so the
+    next pass finishes the job.
+  - In a rebuild the first offer for a turn replaces stored derived counts so a corrected
+    rule can lower them. Later offers keep the larger counts. Other passes only complete
+    rows. Several transcripts can carry one turn and no record identifies the complete
+    copy. A rebuild can lower a row if only a cut copy remains. An unlisted second config
+    root or an input that cannot open blocks downward corrections for the whole source.
+    `backfill` names the blocking file on stderr.
+  - A stated name always beats a blank. Merging two stated names keeps the one that sorts
+    last, independent of file order. A rebuild's first offer replaces a stored name outright.
+    Outside a rebuild Claude Code names only merge. Other sources key turns by position in
+    one file, so a re-read replaces the name. Claude Code keeps the earliest time carrying
+    the response. Other sources replace it. A project resolved for a directory that no
+    longer exists never overwrites a stored one.
+  - `restate_watch.go` compares rows at the start and end of the pass for `restated-down`,
+    `identity-changed` and `steps-changed`. `identity-kept` counts names kept against a
+    blank. The store cannot distinguish a fix from a parser regression, so it reports
+    counts without inferring a cause.
 - `Store.Insert` — first-write-wins, for rows whose caller does not own the input: exec
   parser plugins, `demo`, `share`.
-- `Store.InsertSynced` — `InsertLocal`'s restate on a central store, safe only because the
-  sync endpoint prefixes every dedupe key with `<member>:`, giving each row exactly one
-  possible writer.
+- `Store.InsertSynced` — the central store treats a push of a member's settled rows as a
+  rebuild. The sync endpoint prefixes every dedupe key with `<member>:`, giving each row
+  one possible writer.
 
 Steps go in through `ingest.ingestSteps` and are bounded by `trace.horizon_days`;
 `ingest.pruneTrace` deletes what is past the horizon and reports how many, because a
@@ -205,13 +217,16 @@ the page with no template change.
 
 Outputs leave the process only when asked:
 
-- `Store.Export(ctx, since)` returns raw `usage.Record` rows — the source data
-  `assaio-agent sync` pushes, and the one place a record travels un-aggregated. It never
-  scans `cwd`, because that is not a column;
+- `Store.Export(ctx, since)` returns the raw `usage.Record` rows that `assaio-agent sync`
+  pushes. It never scans `cwd`, because that is not a column;
 - `dashboard` and `share` write an HTML file to a path you name (`share` then asks the
   desktop to open it); for every program assaio runs, see
   [threat-model.md](threat-model.md#the-share-artifact--publication);
 - `report --format json|csv` writes to stdout;
+- `export` uses `internal/snapshot` to turn `Store.Snapshot` rows from one read transaction
+  into a versioned NDJSON document (`assaio.snapshot/v1`) on stdout or in the file named by
+  `--output`. It refuses a store holding member rows. See
+  [ADR 0027](adr/0027-analytical-snapshot.md);
 - `evidence --format text|json` writes local session→commit candidates to stdout, including
   project basename, session id and commit hash; it is not a shareable artifact;
 - `docs.Export(root)` projects the binary's own live registries into `docs/reference.json`
@@ -221,15 +236,20 @@ Outputs leave the process only when asked:
 ## The local Evidence Graph path
 
 `assaio-agent evidence` is a second read path rather than another ingest path. It opens the
-default local store and converts `Store.Sessions` rows to `attribution.Session`; member-bearing
-rows are refused. Separately, `vcs.Collect` reads commits reachable from the selected
-repository's `HEAD` into content-free `event.Event` values. `attribution.Match` orders both
-inputs, applies algorithm `session-commit/v2`, and returns matched, ambiguous or unmatched
-results. `attribution.RenderText` or JSON encoding is the final boundary. With `--github`,
-`github.ReadPullRequests` runs `gh` for the repository's pull requests, `vcs.CollectListed`
-reads the listed commits that a `HEAD` reflog records as made in this clone, and
-`attribution.LinkChanges` applies `session-commit/v3` to the results `Match` computed over both
-sets of commits.
+default local store and converts `Store.Sessions` rows to `attribution.Session`. It refuses
+member-bearing rows. Separately, `vcs.Collect` reads commits reachable from the selected
+repository's `HEAD` into content-free `event.Event` values. With `--github`,
+`github.ReadPullRequests` runs `gh` for the repository's pull requests and `vcs.CollectListed`
+reads the listed commits that a `HEAD` reflog records as made in this clone.
+
+After both reads, `vcs.ConfiguredAuthor` asks git which commits carry the clone's `user.email`
+as author, including listed commits. It returns only hashes. The result travels beside the
+observations, which carry no author. `--no-identity` skips this step
+([ADR 0026](adr/0026-configured-git-identity.md)). `attribution.Match` orders the inputs and
+returns matched, ambiguous or unmatched results. The document from commits alone uses
+`session-commit/v4`. With `--github`, `attribution.LinkChanges` adds pull-request links to the
+results `Match` computed over both sets of commits. The document uses `session-commit/v5`.
+`attribution.RenderText` or JSON encoding is the final boundary.
 
 With `--github`, two fixed repository walks share one invocation `ObservedAt` and retain
 independent PR counts and read-back windows: the base PR/review/latest-head read and a smaller
@@ -241,7 +261,8 @@ counts and strictly typed nullable population fields distinguish unavailable fro
 Eligible review snapshots can support reviewed-revision counts and a full-population snapshot
 share; exact rounds and comparable PR pipeline CI rates remain withheld. Merge-parent topology
 can identify a multi-parent merge, but one parent cannot distinguish squash from rebase.
-Attribution candidate selection and `session-commit/v3` remain unchanged.
+Review, suite, check and merge observations leave candidate selection unchanged in
+`session-commit/v5` documents read with `--github`.
 
 No step writes to the store. The observation id is the commit hash, so re-reading is stable;
 the derived result is deterministic over the same session and commit sets. This slice does not

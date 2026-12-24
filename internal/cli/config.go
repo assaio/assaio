@@ -15,13 +15,13 @@ func newConfigCmd() *cobra.Command {
 				return err
 			}
 			path, _, _ := configPath(cmd)
-			cmd.Printf("config file: %s\nsince:  %s\nformat: %s\n", path, cfg.Since, cfg.Format)
+			outf(cmd, "config file: %s\nsince:  %s\nformat: %s\n", path, cfg.Since, cfg.Format)
 			if cfg.Pricing.Configured() {
-				cmd.Printf("pricing: mode=%q effective_per_token=%g monthly_subscription_cost=%g\n",
+				outf(cmd, "pricing: mode=%q effective_per_token=%g monthly_subscription_cost=%g\n",
 					cfg.Pricing.Mode, cfg.Pricing.EffectivePerToken, cfg.Pricing.MonthlySubscriptionCost)
 			}
 			if err := cfg.Validate(); err != nil {
-				cmd.Printf("warning: %v\n", err)
+				notef(cmd, "warning: %v\n", err)
 			}
 			return nil
 		},

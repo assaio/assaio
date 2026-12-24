@@ -33,8 +33,12 @@ a candidate, and same-named sessions with no resolved repository are counted apa
 population coverage and `matched`, `ambiguous` or `unmatched` results. Results include method,
 confidence, provenance, candidates, alternatives and abstention reason; the document stamps the
 algorithm version. A match uses repository identity and bounded time proximity. It does not
-establish that a session caused a commit. The command stores nothing, has no team-store mode and
-never ranks people. With `--github` it also reads the repository's pull requests through the
+establish that a session caused a commit. When the clone has a git `user.email`, commits under
+another address appear only as alternatives. A commit GitHub landed under another address, such
+as a squash merge or web edit, remains a candidate with identity `unknown`. Commits under the
+configured address count as yours whether or not GitHub landed them. No other forge is
+recognized. Your commits under another address count as another identity. The address is never
+stored, printed or sent. `--no-identity` disables the comparison. The command stores nothing, has no team-store mode and never ranks people. With `--github` it also reads the repository's pull requests through the
 user's own `gh` and names the pull requests each candidate commit belongs to. It adds local,
 one-command observations through two independent fixed repository walks. The base walk reads
 50 PRs per page, at most 20 pages; the historical walk reads 5 PRs per page, at most 20 pages.
@@ -49,13 +53,15 @@ without fallback. A null review leaves its id, hash and submission time absent. 
 totalCount (all timeline events), filteredCount (selected dismissals), pageCount (source-returned
 slice count), listed (actual retained nodes) and hasPreviousPage (source-stated selected truncation).
 Missing coverage stays null/unavailable; independently validated raw events may still appear.
-These raw local PR outcome observations do not restore current review states or derive rounds,
-rates or new count-derived metrics. Current snapshot calculations and offline session-commit/v2
-and GitHub session-commit/v3 matching remain unchanged. No author, actor, reviewer, dismissal
-message, title, body, content or person field is selected. The dated
-[source study](https://assaio.dev/docs/github-source-feasibility) records finite approved-dismissal
-positives and selected-empty samples; it does not establish universe-wide absence. Real
-changes_requested dismissals, null review joins and over-100-dismissal populations remain gaps.
+These raw local PR outcome observations do not restore current review states or yield rounds,
+rates or new count-derived metrics. Dismissals leave current snapshot calculations and matching
+unchanged. Matching documents use `session-commit/v4` offline and `session-commit/v5` with
+`--github`. No author, actor, reviewer, dismissal message, title, body, content or person field
+is selected. The dated [source study](https://assaio.dev/docs/github-source-feasibility) includes
+captures of dismissed approvals, a dismissed changes-requested review, a dismissal with a null
+review, PRs with more than 100 dismissals and samples with none selected. For PRs with more than
+100 dismissals, only the last 100 are read and truncation is reported. The finite, nonrandom
+sample supports no rate and cannot establish absence everywhere.
 The historical read covers the first 100 currently listed commits, last 10 suites per commit
 and last 5 runs per suite with check type ALL. Only PRs named by candidates or alternatives get
 details. Historical data joins only when PR node id and number, commit totals and returned first-100
@@ -100,6 +106,15 @@ predict what another model would produce or how much of a plan you would consume
 
 `assaio-agent recommend` suggests experiments supported by the window, each with evidence,
 risk, rollback, review window and a follow-up figure. It abstains when the window is too thin.
+
+`assaio-agent export` writes a window's stored usage and sessions as one `assaio.snapshot/v1`
+NDJSON document. `--steps` adds stored step sequences. The manifest lists source capabilities,
+measurement layers for each count and figure, and counts of records without a price, tokens,
+line counts from the source or a single repository. Unknown prices and unrecorded counters are
+null, never 0. A later snapshot replaces the same window in full. Project, skill and sub-agent
+names are pseudonyms by default. Session ids, model names and timestamps stay unchanged, so the
+file is not anonymous. It omits branches, paths, annotations and repository keys. The command
+refuses stores with team member rows and makes no network request.
 
 For a weekly loop, `backfill` imports logs, `analyze` prints actionable reads, `digest` reports
 what changed in Markdown and flags weak comparisons, and `mark --suggest` derives session
@@ -148,6 +163,9 @@ depends on their code.
   language, with a page per surface under `docs/extending/`.
 - [Reconciling against a vendor export](https://github.com/assaio/assaio/blob/main/docs/reconcile.md):
   offline comparison of assaio's estimate with a vendor billing or usage export.
+- [Exporting a snapshot of stored records](https://assaio.dev/docs/export):
+  guide to `assaio-agent export`, the structure of the `assaio.snapshot/v1` NDJSON document,
+  what its counts of incomplete records mean and how to load it into another program.
 - [Architecture decisions](https://github.com/assaio/assaio/tree/main/docs/adr): commitments
   future changes must not silently undo.
 

@@ -175,7 +175,7 @@ ul.gaps{margin:.15rem 0 0; padding-left:1.1rem; color:var(--dim)}
     <a class="menu" href="#docs-nav">Menu</a>
   </nav>
 </header>
-<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a class="on" href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#the-usagerecord-contract">The usage.Record contract</a></li><li><a href="#golden-file-testing">Golden-file testing</a></li><li><a href="#fuzzing">Fuzzing</a></li><li><a href="#wire-it-in">Wire it in</a></li><li><a href="#the-intake-path-open-a-connector-issue-first">The intake path: open a connector issue first</a></li></ul></nav><main class="doc"><h1 id="add-a-data-source">Add a data source</h1>
+<div class="layout with-toc"><aside class="side" id="docs-nav"><nav aria-label="Documentation"><p class="sidehead">Start here</p><ul><li><a href="https://assaio.dev/docs">assaio documentation</a></li></ul><p class="sidehead">Understand the figures</p><ul><li><a href="https://assaio.dev/docs/evidence">Local session-to-commit and delivery evidence</a></li><li><a href="https://assaio.dev/docs/github-source-feasibility">GitHub source feasibility and bounded review dismissals</a></li><li><a href="https://assaio.dev/docs/reconcile">Reconciling against the vendor&#39;s own numbers</a></li><li><a href="https://assaio.dev/docs/format-resilience">Format resilience — detecting and reacting to vendor log-format drift</a></li><li><a href="https://assaio.dev/docs/source-fields">What each source&#39;s log carries, and what assaio reads</a></li></ul><p class="sidehead">Run it for a team</p><ul><li><a href="https://assaio.dev/docs/team-server">The team server</a></li><li><a href="https://assaio.dev/docs/automation">Automating assaio — hooks, scheduled sync, and survival</a></li></ul><p class="sidehead">Extend assaio</p><ul><li><a href="https://assaio.dev/docs/extending">Extending assaio</a></li><li><a href="https://assaio.dev/docs/metric-validator">Adding a metric validator</a></li><li><a href="https://assaio.dev/docs/metric-validator-example">Worked example: Weekend Usage</a></li><li><a href="https://assaio.dev/docs/metric-plugin">Write a metric plugin (any language)</a></li><li><a href="https://assaio.dev/docs/rule-plugin">Write a rule plugin (any language)</a></li><li><a href="https://assaio.dev/docs/parser-plugin">Reading a source assaio does not ship</a></li><li><a class="on" href="https://assaio.dev/docs/data-source">Add a data source</a></li><li><a href="https://assaio.dev/docs/query-your-data">Query your own data</a></li><li><a href="https://assaio.dev/docs/export">Exporting a snapshot of stored records</a></li><li><a href="https://assaio.dev/docs/compatibility">Compatibility</a></li></ul><p class="sidehead">Use an example</p><ul><li><a href="https://assaio.dev/docs/recipes/label-rules">Label rules you can paste in</a></li><li><a href="https://assaio.dev/docs/recipes/ci-gates">Gating CI on what a window cost</a></li><li><a href="https://assaio.dev/docs/recipes/rule-plugins">Rule plugins you can run today</a></li><li><a href="https://assaio.dev/docs/recipes/automation">Running it without being asked</a></li><li><a href="https://assaio.dev/docs/recipes/extensions">Extensions, written out in full</a></li></ul><p class="sidehead">Reference</p><ul><li><a href="https://assaio.dev/docs/reference">Every signal, source and setting</a></li></ul></nav></aside><nav class="toc" aria-label="On this page"><p class="sidehead">On this page</p><ul><li><a href="#the-usagerecord-contract">The usage.Record contract</a></li><li><a href="#golden-file-testing">Golden-file testing</a></li><li><a href="#fuzzing">Fuzzing</a></li><li><a href="#wire-it-in">Wire it in</a></li><li><a href="#the-intake-path-open-a-connector-issue-first">The intake path: open a connector issue first</a></li></ul></nav><main class="doc"><h1 id="add-a-data-source">Add a data source</h1>
 <p><em>Part of <a href="https://assaio.dev/docs/extending">Extending assaio</a>. No Go or PR needed: <a href="https://assaio.dev/docs/parser-plugin">write a parser
 plugin</a>.</em></p>
 <p>A data source is one Go package under <code>internal/parser/&lt;tool&gt;/</code>. It converts a tool's on-disk
@@ -203,8 +203,33 @@ the id as an argument, so fixture tests stay hermetic. Prefer the file-based <co
 when possible.</p>
 <p><strong>While developing a parser, run <code>assaio-agent backfill --full</code>.</strong> Ingest skips unchanged inputs it
 has already parsed. Stored state uses the build's identity, which stays constant for local builds so
-rebuilding does not reparse every file. Released binaries invalidate that state automatically;
-development builds do not. Use <code>--full</code> to see parser changes.</p>
+rebuilding the binary does not re-read every file. Released binaries invalidate that state
+automatically. Development builds do not. Use <code>--full</code> to see parser changes.</p>
+<ul>
+<li>Any pass can complete a row. Only a rebuild can lower a stored activity count (lines, edits, tool
+calls, compactions and the like), so a parser fix that lowers a count needs a rebuild to reach
+stored rows. This applies to in-tree parsers. A rebuild never lowers counts on exec parser plugin
+rows. No pass ever lowers token counts.</li>
+<li><code>backfill</code> attempts a rebuild with <code>--full</code> or when the store has no record of this build reading
+any input from that source, as on the first <code>backfill</code> after an upgrade. To rebuild the source,
+every input must open and the pass must include every input for that tool that the store has read
+and that is still on disk.</li>
+<li>Only an attempted rebuild blocked by an unread transcript prints a note on stderr. It names one
+such transcript and gives both possible reasons without saying which applies. The file is outside
+the log roots or cannot be opened. List every root under <code>sources</code>, make sure the files can be
+opened and run <code>assaio-agent backfill --full</code> again.</li>
+<li>If you alternate between two Claude Code config roots, a correction that lowers a stored activity
+count waits until you list both projects roots under <code>sources.claude</code> and run <code>backfill --full</code>.
+Any pass that stores a sub-agent's own turns removes the aggregate counted alongside them, even
+without a rebuild.</li>
+<li><code>restated-down=</code>, <code>identity-changed=</code> and <code>steps-changed=</code> count rows that end the pass different
+from how they started. A large count on the first <code>backfill</code> after an upgrade can mean a corrected
+rule reached old rows. A parser regression looks the same. The store cannot tell them apart, so
+you need to know which rule the build changed. A second <code>--full</code> over unchanged logs prints none
+of these counts.</li>
+<li>If the complete transcript was deleted and only a cut copy remains on disk, a rebuild lowers the
+row's activity counts to those in the cut copy.</li>
+</ul>
 <p>The root for <code>Discover</code> can be the built-in default or a team override. This needs no code change;
 see <a href="https://assaio.dev/docs/parser-plugin#custom-log-source-paths">Custom log-source paths</a>.</p>
 <h3 id="declare-what-your-source-can-answer">Declare what your source can answer</h3>
@@ -237,11 +262,13 @@ its data by source. This happened to Copilot CLI between v0.6 and v0.8.</p>
 <h3 id="corrupt-line-policy-skip-and-count">Corrupt-line policy: skip and count</h3>
 <p>Session logs are live, append-only files that a tool may write while <code>assaio</code> reads them. Truncated
 final lines and bad bytes are expected. <code>Parse</code> counts each line that fails <code>json.Unmarshal</code> in the
-returned <code>skipped</code> int and continues, preserving records around it. Lines that parse but contain no
-usage are filtered, not counted as skipped; only unmarshal failures count. Scanner failures such as
-<code>bufio.ErrTooLong</code> beyond <code>parser.MaxLineBytes</code> affect the file as a whole and return an error with
-context. At the file level, <code>internal/ingest.Run</code> counts files it cannot open or parse as <code>Failed</code>
-and continues, so one corrupt log does not block the rest of a <code>backfill</code>.</p>
+returned <code>skipped</code> int and continues, preserving records around it. It filters out lines that parse
+but contain no usage without counting them as skipped. <code>parser.NewScanner</code> cuts lines longer than
+<code>parser.MaxLineBytes</code> (16 MiB) at that limit. The cut line fails <code>json.Unmarshal</code>, so <code>Parse</code> skips
+and counts it and the scan continues. The scanner reports an error only if it cannot read the input.
+<code>Parse</code> returns that error with context, and it affects the whole file. <code>internal/ingest.Run</code> counts
+files it cannot open or parse as <code>Failed</code> and continues, so one corrupt log does not block the rest
+of a <code>backfill</code>.</p>
 <h2 id="the-usagerecord-contract">The <code>usage.Record</code> contract</h2>
 <p>Each emitted record is one normalized usage event. Fill in fields the log provides in
 <a href="https://github.com/assaio/assaio/blob/main/internal/usage/record.go"><code>internal/usage/record.go</code></a>, and leave the rest at their zero
@@ -396,7 +423,10 @@ values.</p>
 </tr>
 </tbody>
 </table>
-<p>Skip records with no token usage; do not emit them with zeros.</p>
+<p>Skip records with no token usage. Do not emit them with zeros. If the source format has no token
+counter at all, emit activity records with the token fields at zero and declare no token signal in
+the source's depth row so figures treat tokens as absent. Antigravity CLI (the activity-only tier)
+is the only such source today.</p>
 <h3 id="parsers-stay-hermetic--project-resolution-is-ingests-job">Parsers stay hermetic — project resolution is ingest's job</h3>
 <p>A parser may read only the <code>io.Reader</code> passed to <code>Parse</code>. Do not open, stat, or walk other files, or
 import <code>internal/projectid</code> to resolve <code>Cwd</code> to a repository root. Emit <code>Cwd</code> as logged and set a
@@ -427,9 +457,14 @@ repeated <code>backfill</code> runs safe. This requires <strong>the same file to
 Derive each <code>DedupeKey</code> only from log content, never wall-clock time, random iteration, or map
 ordering.</p>
 <ul>
-<li>Use a stable per-record UUID from the log when available; Claude Code uses the message <code>uuid</code>.</li>
-<li>Otherwise, derive a positional key such as <code>fmt.Sprintf(&quot;%s:%d&quot;, sessionID, index)</code>, where <code>index</code>
-counts emitted records in file order; Codex, Gemini, and Cline do this.</li>
+<li>Use a stable id for what you count when the log provides one. Claude Code uses the API response
+id (<code>message.id</code>) and falls back to the line <code>uuid</code> only when the id is missing. Claude Code
+writes one line per content block and repeats the response's usage on each line. A key based on
+the line <code>uuid</code> would count the same response several times.</li>
+<li>Otherwise, combine the session or task id with a position, as in <code>fmt.Sprintf(&quot;%s:%d&quot;, sessionID, index)</code>,
+where <code>index</code> counts emitted records in file order. Codex, Gemini and Cline do this. Codex and
+Gemini also prefix the key with a fingerprint of the file's first line (<code>parser.FileFingerprint</code>)
+so the same session id in two files does not cause a collision.</li>
 </ul>
 <p>Different keys from two parses of the same unchanged file silently double-count on the next
 <code>backfill</code>. The golden test below guards against this.</p>
@@ -502,9 +537,10 @@ compromise in <code>doctor</code>.</p>
 <p><strong>Its size</strong> — Measure storage growth on a real corpus before finishing. Compare
 <code>SELECT name, pgsize FROM dbstat</code> before and after ingest into a throwaway store. Report size per
 record and per day, and whether a retention rule covers it. <code>trace.horizon_days</code> prunes only the
-step timeline. A source with no steps grows <code>usage_record</code> indefinitely; only <code>clear</code> followed by
-<code>compact</code> frees space. AGENTS.md requires a bound and cleanup path for every source of growth.
-SQLite does not shrink on DELETE, so unmeasured growth can fill a disk.</p>
+step timeline. A source with no steps grows <code>usage_record</code> until you run <code>clear</code>. <code>clear --all</code>
+frees the space itself. After a narrower <code>clear</code>, such as <code>clear --older-than</code>, run <code>compact</code> to
+free the space. Every source of growth needs a bound and a cleanup path. SQLite does not shrink
+the file on DELETE, so unmeasured growth can fill a disk.</p>
 </li>
 </ol>
 <h2 id="the-intake-path-open-a-connector-issue-first">The intake path: open a connector issue first</h2>

@@ -21,9 +21,10 @@ rules:
     timeout: 15s             # optional, default 60s
 ```
 
-A rule sees **less than a metric does**: only the verdict array from `analyze --format json`, with
-no usage rows, sessions, or prices. You can print everything that crosses the process boundary with
-one command.
+A rule sees **less than a metric does**. It receives the verdict array from `analyze --format json`
+with `bars` and `barsPseudonym` removed from every verdict because bars rank names people choose.
+Printing `analyze --format json` shows everything that crosses the process boundary plus the bars
+and their pseudonym settings. No usage rows, sessions or prices cross it.
 
 ## The protocol
 
@@ -37,16 +38,18 @@ plugin's **stdin**, closes it, and reads stdout.
   "assaio_rule_input": 1,
   "verdicts": [
     {"name":"adoption","title":"Adoption","describe":"...","read":{"key":"watch","label":"WATCH"},
-     "purity":0.42,"howToRead":"...","figures":[{"label":"AI lines","value":"1,204"}],
-     "bars":[{"label":"web","value":"800","frac":1}],"takeaway":"...","caveats":["..."]}
+     "layer":"activity","purity":0.42,"howToRead":"...",
+     "figures":[{"label":"AI lines","value":"1,204"}],"takeaway":"...","caveats":["..."]}
   ]
 }
 ```
 
 Each entry is one [`Result`](metric-validator.md#what-a-validator-returns-result), in `analyze`
 render order, from every registered validator and configured [metric plugin](metric-plugin.md)
-(named `plugin:<name>`). Like the metric envelope, this is **versioned but pre-1.0 unstable**.
-Releases that change its shape say so explicitly (see `RELEASING.md`).
+(named `plugin:<name>`). Every verdict carries `layer` and `confidence`. The sample omits
+`confidence`, which reports coverage, sample count and data freshness. Like the metric envelope,
+this is **versioned but pre-1.0 unstable**. Releases that change its shape say so explicitly (see
+`RELEASING.md`).
 
 **stdout** — one handshake line, then exactly **one** JSON alerts document. Pretty-printing is
 allowed; any content after the document violates the protocol:

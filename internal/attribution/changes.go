@@ -18,7 +18,7 @@ const (
 const ReasonListedUnreadable = "listed-commit-not-readable-here"
 
 // PullRequests is what a forge reported and what the collector could not make a candidate of:
-// everything session-commit/v3 reads beyond the commits.
+// everything a document built with pull-request data reads beyond the commits.
 type PullRequests struct {
 	// Requests are scm.pull_request.observed events, Listings scm.pull_request.commit.observed.
 	Requests         []event.Event
@@ -35,7 +35,7 @@ type PullRequests struct {
 	// commit count reaches: where a rebase merge laid the commits it replayed.
 	Lines map[string][]string
 	// MadeHere is how many listed commits a HEAD reflog records as made here became observations:
-	// the candidates R1 adds, which session-commit/v2 never sees.
+	// the candidates R1 adds, which a document built from commits alone never sees.
 	MadeHere int
 	// NotInReflog were present but no HEAD reflog records making them here; NotLocal were absent;
 	// Unreadable were recorded but could not be read; BeforeWindow were made here before the window.
@@ -46,7 +46,7 @@ type PullRequests struct {
 	ReadBackTo time.Time
 }
 
-// LinkChanges applies session-commit/v3's rules to results Match computed over commits that already
+// LinkChanges applies the pull-request rules to results Match computed over commits that already
 // include the listed ones this clone made (R1): it links each candidate and alternative to its pull
 // requests (R2), names the one pull request every candidate shares (R3), and gives a session left
 // with no candidate the reason a listed commit it cannot read supplies (R4). It changes no status,
@@ -62,7 +62,7 @@ func LinkChanges(results []Result, commits []event.Event, prs *PullRequests) {
 			r.Alternatives[j].Changes = idx.linksOf(r.Alternatives[j].CommitID)
 		}
 		r.Change = oneChange(r.Candidates)
-		if r.Reason == reasonNoCandidate && idx.unreadableSince(r.Session.StartedAt) {
+		if (r.Reason == reasonNoCandidate || r.Reason == ReasonOtherIdentityOnly) && idx.unreadableSince(r.Session.StartedAt) {
 			r.Reason = ReasonListedUnreadable
 		}
 	}

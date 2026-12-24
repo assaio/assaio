@@ -128,14 +128,14 @@ func totalCostCell(total float64, anyPriced bool) string {
 	return humanize.USDCell(total)
 }
 
-// tokenCells renders a row's four token counts, or "—" for each when no source behind the row
-// counts tokens at all. Printing the arithmetic's zero there would report a tool that keeps no
-// counter as one that used nothing.
+// tokenCells renders a row's four token counts, "—" for each one no source behind the row keeps.
+// Printing the arithmetic's zero there would report a tool that keeps no counter as one that used
+// nothing.
 func tokenCells(r *Row) []interface{} {
-	if !r.Tokened {
-		return []interface{}{"—", "—", "—", "—"}
+	return []interface{}{
+		recordedCell(r.InRecorded), recordedCell(r.OutRecorded),
+		recordedCell(r.CacheReadRecorded), recordedCell(r.CacheWriteRecorded),
 	}
-	return []interface{}{humanize.Int(r.In), humanize.Int(r.Out), humanize.Int(r.CacheRead), humanize.Int(r.CacheWrite)}
 }
 
 // tableRow builds one data row, using the single grouped-dimension layout or the

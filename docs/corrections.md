@@ -31,6 +31,318 @@ the maintainer's own corpus, the corpus is named beside it.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-24
+
+<a id="survival-said-unreadable-files-were-outside-the-rate"></a>
+
+### `survival` said unreadable files were outside the rate
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.14.0, `survival` printed `N file(s) unreadable, outside the rate`. Lines added in those
+files stayed in the denominator. None counted as surviving under that name. A deletion or a failed
+read lowers the rate when the window added lines there. A rename within the window alone does not.
+The printed claim was false, and [the v0.14.0 entry](#failed-blame-counted-as-not-surviving)
+makes the same false claim. The entry stays as it shipped. Git cannot tell a deletion, a rename
+away from a path and a failed read apart here. Leaving those paths out would hide every deletion.
+The note now says the paths are absent from `HEAD` or unreadable and count as not surviving under
+that name. The arithmetic is unchanged. In constructed repositories with 4 lines added and one file
+of 1 line deleted, 3 lines survived and 1 file was unreadable.
+
+Surviving lines in a renamed file are found under its new path. Since v0.14.0, a file moved up a
+directory got two names. Its surviving lines counted twice and the rate could exceed 100%. The
+file is now read once. Nothing is stored. Run `survival` again over the same window. The rate
+changes only where a file moved up a directory.
+
+<a id="survival-counted-files-with-a-very-long-line-as-unreadable"></a>
+
+### `survival` counted files with a very long line as unreadable
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.8.0, `survival` counted a tracked file with a line of 1 MiB or more as unreadable.
+Git could read the file. The `git blame` output repeated every line of the file, and assaio
+stopped reading at a line of 1 MiB. Earlier releases read lines up to 8 MiB. The file's added
+lines stayed in the total and none counted as surviving, so the rate was too low. From v0.8.0
+to v0.13.0 nothing was printed about it. Since v0.14.0 a note counted the path as unreadable.
+
+`survival` now asks git for line counts per commit without the file's lines. A line of any
+length can no longer stop the read. In a constructed repository, one commit added 4 lines in
+two files. One line was 1 MiB long. The report showed 2 of 4 lines surviving (50%) and one
+unreadable path. It now shows 4 of 4 surviving and no unreadable paths.
+
+The figures can change where a commit in the window touched a file with a line that long, such
+as a minified bundle or generated data on one line. The figures for every other file are the
+same. How many repositories this affects was not measured. Run `survival` again over the same
+window. Nothing is stored, so there is no history to rebuild.
+
+<a id="a-sub-agent-was-counted-twice-after-its-transcript-was-deleted"></a>
+
+### A sub-agent was counted twice after its transcript was deleted
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Claude Code records a sub-agent turn by turn in its own transcript and as one aggregate row in
+its parent's. Since v0.1.1, assaio left out the aggregate if the sub-agent's file existed. When
+Claude Code deleted that file but kept the parent's, the next read of the parent added the run's
+changed lines and its last request's tokens a second time. An empty or unreadable file kept the
+aggregate out even when it was the only record of the run. From v0.14.0 it also caused assaio to
+delete a stored aggregate.
+
+The store now tracks sub-agents whose turns it holds in `covered_subagent`. Only those turns
+exclude an aggregate. `clear` forgets the sub-agents whose turns it removes. Run `backfill`.
+Migration `0016_covered_subagent.sql` keeps the read state but marks every Claude Code transcript
+as read by no build. The first pass reads each transcript still on disk once. It removes a
+duplicate where stored steps or the transcript show that the store holds the turns. If you used
+two Claude config roots in turn, list both under `sources.claude` and run `assaio-agent` with
+`backfill --full`. Repeat any `clear --older-than` run under v0.39.0 if transcripts still on disk
+brought that history back.
+
+Past `trace.horizon_days` (default 30 days), a missing transcript leaves no such evidence.
+A double count stays or can recur on reading the parent. The team server still keeps superseded
+aggregates. Constructed transcripts reproduced both errors. Their frequency on real stores was
+not measured.
+
+<a id="a-second-transcript-lowered-a-stored-turn"></a>
+
+### A second transcript lowered a stored turn's activity counts
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+A forked, resumed or sub-agent transcript can repeat a Claude Code response. Since v0.14.0,
+reading a copy that stopped before the edit result could replace a turn's stored counts with
+smaller ones. In a constructed case, 3 added lines became 0. File order decided the counts for
+changed lines, edits, tool calls and their split, errors, denials, compactions and rework. Token
+counts never fell. Even the first `backfill` into an empty store reported changes to history.
+On the maintainer's transcripts it printed `restated-down: 188`, `identity-changed: 4` and
+`steps-changed: 11736`.
+
+Only a rebuild can now lower an activity count. It must be `backfill --full` or the first pass
+of a build that has recorded no input for that source. Every input must open. No other transcript
+the store has read for that tool may remain on disk outside the pass. A rebuild keeps the largest
+count each turn has in any file read, in any order. Other passes only complete rows. New or
+changed files alone do not make a rebuild. No pass lowers token counts. The three counters now
+compare rows at the start and end of the pass. An unchanged corpus reports no changes.
+
+Run `backfill`. The first pass after the upgrade reads every Claude Code transcript still on disk
+once. It can report large `restated-down=` and `steps-changed=` counts once as corrections take
+effect. A lowered row recovers only if its complete transcript remains. If only a cut copy remains,
+a rebuild can lower the row. On the maintainer's store at most 188 of 186,634 rows are exposed.
+None would lose a line.
+
+If a rebuild cannot proceed, `backfill` names the file outside the searched roots or the file it
+cannot open on stderr. Either blocks downward corrections for the whole source. Restore read
+access and list every root under `sources`, including both under `sources.claude` if used in turn.
+Then run `assaio-agent backfill --full`.
+
+<a id="an-over-long-log-line-dropped-the-rest-of-the-file"></a>
+
+### A log line over 16 MiB dropped the rest of the file
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.1.0, a log line over 16 MiB ended the read of its file. assaio kept the records before
+that line and lost everything after it. The run printed only `failed=N`, with no reason.
+`doctor` gave no indication of the loss. On the maintainer's Codex rollouts, five files were cut
+short. One lost 695 of its 916 `token_count` events, about 107M tokens. The line-based log parsers
+share the scanner. The loss was observed only in Codex files.
+
+The scanner now stops buffering at the cap, skips the line and counts it as unreadable. It then
+continues with the next line. Memory use stays bounded. Whatever the skipped line held is still
+lost. A failed file was never marked as read, so the next `backfill` reads it again if it is still
+on disk. Totals for affected windows go up.
+
+<a id="evidence-offered-a-teammates-commit-as-the-users"></a>
+
+### `evidence` offered a teammate's commit as the user's
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.27.0, `evidence` compared sessions and commits by repository and time alone. A teammate's
+commit that reached this clone was a candidate for the user's sessions. One written during a
+session got a medium-confidence `project-time-overlap` link. These links counted towards candidate
+and resolved coverage. With several commits in reach they could make a session ambiguous. The
+evidence guide disclosed the difficulty of separating overlapping users, but the figures still
+included those links.
+
+Under `session-commit/v4` and `session-commit/v5`, `evidence` asks git which commits carry the
+clone's configured `user.email` and sets other addresses aside as alternatives. This also sets
+aside the user's own commits under another address. It cannot separate users who share an address
+or work in a clone with none configured. A commit landed under an address the forge chose stays a
+candidate marked `unknown`. See [ADR 0026](adr/0026-configured-git-identity.md). Nothing was
+stored or restated. Discard saved `session-commit/v2` and `session-commit/v3` documents instead
+of comparing them. The conformance corpus reproduced the error. Its effect on a real repository
+was not measured.
+
+<a id="an-absent-figure-was-printed-as-zero"></a>
+
+### An absent figure was printed as zero
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Several outputs showed a measured zero where no source recorded the figure.
+
+- Since v0.1.0, `report --format json|csv` showed 0 for `cache_write` on Codex and Gemini CLI
+  and `reasoning` on Claude Code. Those sources lack the respective counts. Since v0.25.0, it
+  showed 0 for `in`, `out` and `cache_read` on Antigravity CLI, which has no token counter.
+  These fields are now null in JSON, empty in CSV and `—` where the table has the column.
+- Since v0.1.0, `--compare` in `report` and `effectiveness` subtracted unpriced costs and
+  unrecorded line counts as zeros. A prior window starting before a source's stored history
+  also made usage look as if it had grown. Those changes now read `—`. A line names the
+  source and the start of its history.
+- Since v0.27.0, `evidence` showed `0% (0/0)` for both coverage figures with no sessions in
+  the population. Both now read `—` in text and null in JSON.
+- Since v0.25.0, the status line, `digest` and `share` showed `0 tokens` for Antigravity CLI
+  alone. All now show `—`. The card's copy omits the token count.
+- Since v0.17.0, `digest` opened with 0 lines when sources recorded none. It now shows `—`.
+  It also said `Nothing moved.` when no row in a table was measured. It now shows `—` and
+  explains that no source used there records the figure. For partial coverage it counts the
+  rows left out.
+
+Stored data and totals of recorded figures are unchanged. Run the command again. Saved exports
+and digests retain the zeros. The first `digest` after the upgrade reports a first run because
+it skips comparisons with snapshots from earlier versions.
+
+<a id="session-figures-pooled-scripted-runs-with-a-persons-sessions"></a>
+
+### Session figures pooled scripted runs with a person's sessions
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+A one-shot script or SDK call counts as a session. It has no second turn or edit by design.
+Pooling all sessions in a window made frequent scripted runs look like a high share of
+conversational sessions, few turns per session and many sessions a day. This affected
+Context Health, sessions per active day, Adoption's `broad` reading and the session lines of `status`
+since v0.1.0, Session Taxonomy and Turn Efficiency since v0.2.0, Work Rhythm since v0.3.0 and
+the session figures on the `share` card since v0.23.0.
+
+When a window has a terminal session, these figures now cover terminal sessions only. Each
+excluded group gets a count. One share covers all excluded sessions together. The groups cover
+starts by a script or SDK caller, unrecognized starts, sessions recorded under several starts
+and sessions with no start this build could read. An unrecognized start may be
+an editor, a desktop app or a script. A person's session can thus be left out. Without a terminal
+session, the figures cover only sessions with no readable start and warn that scripted runs among
+them cannot be distinguished. With neither group they read `—`.
+
+Adoption's `broad` reading counts projects used by the counted sessions. Its `sessions` count
+still includes every session and says it includes scripted runs. The card omits shares the report
+withholds and quotes shares by start time only with at least seven days of history. Tokens, lines
+and cost still cover all starts.
+
+Since v0.2.0, Model Right-Sizing flagged every premium-model turn with little output as a downgrade
+candidate. A tool call can carry the work of such a turn. Candidates now require no tool call and
+a source that records calls. The metric still pools all starts and gives counts by start. Run
+`analyze`, `status` or `share` again over the same window. The size of the change on real data
+was not measured.
+
+<a id="the-plan-ratio-was-called-a-saving"></a>
+
+### The plan ratio was called a saving
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.2.0, Subscription Fit printed a monthly `vs API` amount with the note `saved vs API`
+and said the plan was paying off. Since v0.23.0, the `share` card also said the plan returned a
+multiple at API prices. How much the same person would have used at those prices is unknown.
+
+The arithmetic is unchanged. `usage / plan price`, formerly `value multiple`, divides the monthly
+projection of usage at public API prices by the configured plan price. The API figure is an
+estimate, not a bill. The amount and savings note are gone. `ABOVE PLAN` and `BELOW PLAN` replace
+`PAYING OFF` and `WATCH`. Below 1x with some tokens unpriced, the label is `REPORTED` and the
+text calls the ratio a floor. Pricing those tokens could put it on either side. Above 1x the
+label stands because the ratio can only rise. JSON `read.key` is always `neutral`, formerly
+`good` or `watch`. Update scripts that read the key, label or figure name. See
+[Compatibility](compatibility.md). `digest` no longer reports a verdict change at the plan price.
+
+Since v0.23.0, the card also said `I approved almost all of them` beside the tool call count.
+No source records approvals. Only some record refusals. The line is gone. The sub-agent share
+now says tokens where it said work. Nothing stored was wrong. Run `analyze` or `share` again.
+A card already posted cannot be corrected.
+
+<a id="reconcile-misread-amounts-and-currencies"></a>
+
+### `reconcile` misread amounts and currencies
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.15.0, `reconcile` treated every comma in an amount as a thousands separator. It read
+`12,50` as 1250, a hundred times too high. It kept only the first currency the export named.
+If that was USD, it added later amounts in other currencies to the USD total. When the export
+and the window had no date in common, both sides were empty and the comparison showed agreement.
+
+A comma now separates groups of three digits, as in `1,234.56`. `reconcile` skips and counts
+rows with any other comma in the amount and reports that the vendor total excludes them. It
+refuses an export naming any currency other than USD. No common date is now an error. `1,234`
+still reads as one thousand two hundred thirty-four. There is no way to tell if that comma was
+a decimal point. `reconcile` stores nothing. Run it again on the same export. If rows are
+skipped, export the amounts with decimal points.
+
+<a id="evidence-dropped-commits-rewritten-by-a-pull-or-rebase"></a>
+
+### `evidence` dropped commits rewritten by a pull or rebase
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.36.0, `evidence --github` has required a `HEAD` reflog entry showing that a commit listed
+by a pull request was made in this clone before offering it as a candidate. The test missed
+commits replayed by `git pull --rebase`, commits written when a rebase continued after a conflict,
+merges recreated by a rebase and merge commits made by a pull. The user's own rewritten commits
+counted among listed commits found in no reflog. Sessions could go unmatched or link only to the
+later squash. Coverage fell.
+
+Those entries now count as made here. A fetch, checkout or fast-forward alone still does not
+qualify. Commits reachable from `HEAD` were already candidates. `evidence` without `--github` was
+unaffected. Nothing is stored. Run `evidence --github` again. It cannot recover a commit whose
+reflog entry git has expired or whose worktree was removed. Tests reproduced the error. Its
+effect on a real repository was not measured.
+
+<a id="archived-codex-sessions-were-never-read"></a>
+
+### Archived Codex sessions were never read
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Since v0.1.0, assaio looked for Codex rollouts under `archived_sessions` in the year, month and
+day folders used by `sessions`. Codex keeps archived rollouts directly in `archived_sessions`,
+so assaio found none. A session archived before assaio first read it was missing from every
+total. No output named the missing session. A session read before it was archived stayed in the
+store and still counted.
+
+assaio now reads both layouts under both directories. Run `backfill` to add archived rollouts
+still on disk. Totals for the days of newly found sessions go up. Moving a stored session into
+the archive does not count it twice because the file's contents determine the record keys,
+regardless of its path. Deleted rollouts cannot be recovered. The amount of missing usage was
+not measured.
+
+<a id="compactions-with-lines-between-their-markers-were-counted-twice"></a>
+
+### Compactions with lines between their markers were counted twice
+
+*Corrected in v0.40.0, released 2026-12-24.*
+
+Claude Code writes a boundary and a summary for one context compaction. As shipped,
+[the v0.14.0 correction](#every-compaction-counted-twice) counted the pair once only when the
+lines were adjacent. Current logs have other lines between them. It is unknown when Claude Code
+began writing them this way. Each compaction counted twice again in turn and session counts and
+as steps on the timeline. The share of sessions with any compaction was unaffected. A boundary
+and its summary now count once unless a model turn came between them.
+
+Run `backfill`. The first pass after the upgrade reads every Claude Code transcript still on disk
+once and corrects its rows. Migration `0017_single_compaction_step.sql` also removes the second
+of two consecutive compaction steps in the store. If you used two Claude config roots in turn,
+list both under `sources.claude` and run `assaio-agent` with `backfill --full`. On the maintainer's
+Claude Code logs after the upgrade and backfill, compactions on usage rows fell from 2,625 to
+1,320 and compaction steps from 2,282 to 1,155. Sessions with a compaction stayed at 78.
+Tokens and lines did not change.
+
+- With the transcript gone, a usage row keeps its doubled count. Two real consecutive compactions
+  with nothing between them leave one step.
+- A resumed session can leave the pair under two sessions or with another step between them.
+  Both stay until `trace.horizon_days` expires them. On the maintainer's store this affects
+  13 of 1,140 compaction steps.
+- Markers split across two files carrying the same turn count once on the usage row and twice
+  as steps. No evidence was found that Claude Code writes such a pair.
+
 ## [0.36.0] - 2026-10-01
 
 <a id="evidence-judged-forge-merged-commits-by-the-merge-time"></a>

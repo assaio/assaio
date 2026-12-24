@@ -14,8 +14,10 @@ const reasonNoCandidate = "no-commit-candidate"
 // temporal proximity remains meaningful without a bound.
 const DefaultMaxGap = 48 * time.Hour
 
-// Match derives session-to-commit results without storing either observations or edges.
-func Match(sessions []Session, commits []event.Event, confirmed map[string]string, observedAt time.Time) []Result {
+// Match derives session-to-commit results without storing either observations or edges. A commit
+// authorship places under another identity is never a candidate: it stays an alternative, so the
+// reader sees what was set aside. Authorship removes candidates and never ranks the ones left.
+func Match(sessions []Session, commits []event.Event, confirmed map[string]string, observedAt time.Time, authorship Authorship) []Result {
 	orderedSessions := append([]Session(nil), sessions...)
 	sort.Slice(orderedSessions, func(i, j int) bool {
 		if orderedSessions[i].ID != orderedSessions[j].ID {
@@ -26,12 +28,12 @@ func Match(sessions []Session, commits []event.Event, confirmed map[string]strin
 	orderedCommits := commitObservations(commits)
 	results := make([]Result, 0, len(orderedSessions))
 	for i := range orderedSessions {
-		results = append(results, matchSession(&orderedSessions[i], orderedCommits, confirmed, observedAt))
+		results = append(results, matchSession(&orderedSessions[i], orderedCommits, confirmed, observedAt, &authorship))
 	}
 	return results
 }
 
-func matchSession(session *Session, commits []event.Event, confirmed map[string]string, observedAt time.Time) Result {
+func matchSession(session *Session, commits []event.Event, confirmed map[string]string, observedAt time.Time, authorship *Authorship) Result {
 	result := emptyResult(session)
 	if session.ID == "" || session.Project == "" {
 		result.Reason = "project-or-session-unavailable"
@@ -42,9 +44,9 @@ func matchSession(session *Session, commits []event.Event, confirmed map[string]
 		return result
 	}
 
-	plausible := candidatesFor(session, commits)
+	plausible, others := candidatesFor(session, commits, authorship)
 	if commitID := confirmed[session.ID]; commitID != "" {
-		applyConfirmation(&result, commits, plausible, commitID)
+		applyConfirmation(&result, commits, append(plausible, others...), commitID, authorship)
 		return result
 	}
 	overlaps, following := splitCandidates(plausible)
@@ -75,10 +77,13 @@ func matchSession(session *Session, commits []event.Event, confirmed map[string]
 			result.Reason = "no-candidate-window-still-open"
 		case landedLater(session, commits):
 			result.Reason = ReasonLaterLanding
+		case len(others) > 0:
+			result.Reason = ReasonOtherIdentityOnly
 		default:
 			result.Reason = reasonNoCandidate
 		}
 	}
+	result.Alternatives = append(result.Alternatives, others...)
 	return result
 }
 
@@ -90,13 +95,14 @@ func emptyResult(session *Session) Result {
 	}
 }
 
-func applyConfirmation(result *Result, commits []event.Event, plausible []Candidate, commitID string) {
+func applyConfirmation(result *Result, commits []event.Event, plausible []Candidate, commitID string, authorship *Authorship) {
 	for i := range commits {
 		if commits[i].ID != commitID {
 			continue
 		}
 		relation, judged := relationConfirmed(&commits[i], &result.Session)
-		winner := candidateFrom(&commits[i], &result.Session, relation, judged)
+		winner := candidateFrom(&commits[i], &result.Session, relation, judged,
+			authorship.authorOf(&commits[i], evidenceOf(&commits[i])))
 		result.Status = statusMatched
 		result.Method = methodConfirmed
 		result.Confidence = confidenceHigh
@@ -111,80 +117,4 @@ func applyConfirmation(result *Result, commits []event.Event, plausible []Candid
 		return
 	}
 	result.Reason = "confirmed-commit-unobserved"
-}
-
-func commitObservations(events []event.Event) []event.Event {
-	out := make([]event.Event, 0, len(events))
-	for i := range events {
-		if events[i].Type == event.TypeCommit {
-			if _, ok := commitPayload(events[i].Payload); ok {
-				out = append(out, events[i])
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].OccurredAt.Equal(out[j].OccurredAt) {
-			return out[i].ID < out[j].ID
-		}
-		return out[i].OccurredAt.Before(out[j].OccurredAt)
-	})
-	return out
-}
-
-func candidatesFor(session *Session, commits []event.Event) []Candidate {
-	out := make([]Candidate, 0)
-	for i := range commits {
-		commit := &commits[i]
-		if commit.Subject.Project != session.Project {
-			continue
-		}
-		ev := evidenceOf(commit)
-		if ev.excluded {
-			continue
-		}
-		if relation, judged, ok := relate(ev, session); ok {
-			out = append(out, candidateFrom(commit, session, relation, judged))
-		}
-	}
-	return out
-}
-
-func candidateFrom(commit *event.Event, session *Session, relation string, judged time.Time) Candidate {
-	payload, _ := commitPayload(commit.Payload)
-	return Candidate{
-		CommitID: commit.ID, OccurredAt: commit.OccurredAt, EvidenceAt: judged, Relation: relation,
-		GapSeconds: int64(max(judged.Sub(session.EndedAt), 0).Seconds()),
-		Source:     commit.Source, TimeSource: commit.TimeSource, Privacy: commit.Privacy,
-		Provenance: commit.Provenance, FilesChanged: payload.FilesChanged, Files: payload.Files,
-	}
-}
-
-func commitPayload(payload event.Payload) (event.Commit, bool) {
-	switch commit := payload.(type) {
-	case event.Commit:
-		return commit, true
-	case *event.Commit:
-		return *commit, true
-	default:
-		return event.Commit{}, false
-	}
-}
-
-func splitCandidates(candidates []Candidate) (overlaps, following []Candidate) {
-	for i := range candidates {
-		candidate := &candidates[i]
-		if candidate.Relation == relationOverlap {
-			overlaps = append(overlaps, *candidate)
-		} else {
-			following = append(following, *candidate)
-		}
-	}
-	return nonNil(overlaps), nonNil(following)
-}
-
-func nonNil(candidates []Candidate) []Candidate {
-	if candidates == nil {
-		return []Candidate{}
-	}
-	return candidates
 }

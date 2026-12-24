@@ -20,7 +20,10 @@ func TestProjectScopedValidatorsIgnoreWindowOnlyFields(t *testing.T) {
 	withFields := favorableInput()
 	withFields.Skills = []store.AttributionRow{{Name: "code-review", Tokens: 5000, Lines: 40}}
 	withFields.Agents = []store.AttributionRow{{Name: "general-purpose", Tokens: 3000, Lines: 20}}
-	withFields.TurnSizing = []store.ModelTurns{{Model: "claude-sonnet-4-5", Turns: 10, SmallTurns: 7}}
+	withFields.TurnSizing = []store.ModelTurns{{
+		Model: "claude-sonnet-4-5", Turns: 10, SmallTurns: 7,
+		ByTool: []store.ToolTurns{{Tool: "claude-code", Turns: 10, NoCallTurns: 8, SmallNoCallTurns: 7}},
+	}}
 
 	without := favorableInput()
 

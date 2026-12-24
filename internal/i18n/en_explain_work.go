@@ -6,27 +6,41 @@ package i18n
 const explainAdoption = `Adoption & Usage Breadth
 
 What it measures
-  Sessions, active days, and how many distinct projects and tools the usage spans, plus
-  whether that breadth is growing.
+  The figures count sessions, active days, projects and tools. The weekly trend compares
+  token use in the last complete UTC week with the week before it.
+  'sessions/active-day' divides counted sessions by the days they ran on. Sessions
+  recorded as run from a terminal take priority.
 
 How to read it
   Breadth shows how far AI usage has spread, not how good any of it is. Narrow usage
   concentrated in one project is a normal early state, not a failure.
 
 What to do about it
-  A narrow or flat trend is a cue to invest in onboarding -- examples, shared skills,
-  someone to pair with -- rather than a mark against anyone. Breadth is a team-health
-  signal, and pushing it as a target turns it into a number people chase.
+  Narrow or falling use is a cue to help people get started. It should never count
+  against anyone. Do not make breadth a target.
 
 Limits
   Active days are bucketed in UTC, so late local-evening work can land on the next day.
+  'sessions/active-day' and the assessment of 'broad' use the same sessions. Breadth
+  depends on how many sessions count and which projects their usage names. If the window
+  includes a terminal session, only terminal sessions count. The exclusions are sessions
+  started by a script or an SDK caller, with a start this build does not recognize
+  (possibly an editor, a desktop app or a script), recorded under more than one start,
+  or with no start this build could read. With no terminal session, only sessions with
+  no start this build could read count. Scripted runs among them cannot be told apart.
+  If neither group exists, no sessions count and the rate is '—'. The note gives the
+  scope and counts exclusions by reason. The 'sessions' figure counts every session.
+  The 'projects' figure covers all usage. Both include scripted runs.
+  'week-over-week tokens' is the same figure Burn Anomaly shows. A '—' means the
+  direction is unknown. It does not mean token use was unchanged.
   This never becomes a per-person view: it is aggregate by design.`
 
 const explainContext = `Context Health
 
 What it measures
-  Conversation depth, peak context size, active time per session, and how often sessions
-  hit a context compaction.
+  Context Health shows conversation depth, peak context size, active time per session
+  and how often sessions had a context compaction. Sessions recorded as run from a
+  terminal take priority.
 
 How to read it
   Frequent compaction means sessions are outgrowing their context window mid-task. That
@@ -39,6 +53,13 @@ What to do about it
   than paying to rebuild context implicitly.
 
 Limits
+  If the window includes a terminal session, every figure counts only terminal sessions.
+  Exclusions include sessions started by a script or an SDK caller, with a start this
+  build does not recognize (possibly an editor, a desktop app or a script), recorded
+  under more than one start, or with no start this build could read. With no terminal
+  session, only sessions with no start this build could read count. Scripted runs among
+  them cannot be told apart. If neither group exists, no sessions count and the figures
+  show '—'. The note gives the scope and counts exclusions by reason.
   Peak context is read from what the tools record and is not compared against the model's
   real limit -- a vendored context-window table would be needed for that, and does not
   exist yet.`
@@ -106,6 +127,6 @@ What to do about it
   the fix is usually clearer up-front constraints.
 
 Limits
-  The link between AI churn and real bugs is contested, and assaio deliberately does not
-  claim one. Real quality signals need git and issue-tracker correlation -- the server
-  stage -- and bug density is only ever compared against age-matched human code.`
+  The practical impact of AI code churn is disputed. These figures count lines undone
+  in a session and declined tool calls. Neither shows whether the lines survived in the
+  repository or caused a bug.`

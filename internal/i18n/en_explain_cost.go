@@ -51,9 +51,12 @@ What to do about it
 
 Limits
   Reuse is approximated at day grain.
-  The price table carries no long-context rate, so a very long-context session is costed
-  slightly low. The 1-hour cache-write tier is read where a source records it and billed
-  at its own rate.`
+  Codex and Gemini CLI record no cache writes. The write count and both sides of the
+  comparison with reads exclude such sources. If no source in the window records cache
+  writes, the figure is '—'. The price table lists higher long-context rates for some
+  models. Daily totals omit request sizes, so every request is priced at the base rate.
+  This underestimates cost for requests above a model's long-context threshold. Where
+  a source records the 1-hour cache-write tier, assaio prices it at its own rate.`
 
 const explainConcentration = `Spend Concentration
 
@@ -120,12 +123,12 @@ Limits
 const explainModelRightSizing = `Model Right-Sizing
 
 What it measures
-  Turns on a premium model that produced very little output -- the small tasks a cheaper,
-  faster model might handle just as well.
+  Candidates are turns on a premium-priced model that made no tool calls and produced
+  fewer than 300 output tokens.
 
 How to read it
-  A premium-model turn emitting a handful of output tokens is often boilerplate, a short
-  confirmation, or a quick lookup. On a flat subscription this is about speed and rate
+  These turns are candidates to review for a cheaper or faster model. A short answer
+  can still require a premium model. On a flat subscription this is about speed and rate
   limits rather than dollars; on pay-as-you-go it is direct spend.
 
 What to do about it
@@ -134,6 +137,12 @@ What to do about it
   work, rather than a premium default everywhere.
 
 Limits
+  A turn that called a tool is excluded because the work is in the call. If a source
+  does not record tool calls, its turns cannot be assessed and are also excluded. The
+  note gives both counts.
+  Turns in terminal sessions, inside sub-agents, from scripts, and with a start that is
+  not recorded or not one this build recognizes are counted together. The note gives
+  the count for each group.
   Output size is a poor proxy for difficulty -- a one-line answer can require deep
   reasoning. This needs per-turn data, so it is reported for the window as a whole and is
   skipped in the per-project drill-down, where a window-wide constant would contradict
@@ -163,43 +172,57 @@ Limits
 const explainSubscriptionFit = `Subscription Fit
 
 What it measures
-  Whether a flat monthly plan pays off against API pay-as-you-go pricing, by projecting
-  this window's API-equivalent cost to a month at your active-day pace and comparing it
-  with the plan price you configured.
+  'usage / plan price' divides the projected monthly API-equivalent cost by the plan
+  price you configured. The projection divides this window's API-equivalent cost by the
+  number of calendar days -- including idle days -- and multiplies by 30. The day count
+  starts at the beginning of the window or the first usage, whichever came later.
 
 How to read it
-  A high multiple means the plan is a bargain at your volume. Below 1x means pay-as-you-go
-  might be cheaper. Read it as a multiple, not as consumption: a flat plan only starts
-  paying off above 100% of its price, so a small percentage early in the month is normal.
+  Above 1x, the estimated monthly API cost exceeds the plan price. Below 1x, the
+  estimate is lower. If some usage has no price, the ratio is a floor. This is a ratio
+  of two prices, not a saving and not a return. The log cannot show what you would
+  have used without the plan.
 
 What to do about it
   Set config.pricing.monthly_subscription_cost, otherwise there is nothing to compare
-  against and the metric will keep prompting you. If the multiple is persistently below
-  1x, the plan is costing more than the equivalent API usage.
+  against and the metric will keep prompting you. If the ratio stays below 1x and all
+  usage is priced, the estimated API cost stays below the plan price.
 
 Limits
-  The API figure is an estimate at public pay-as-you-go prices, not your actual bill. The
-  projection assumes your active-day pace holds for the month, which a quiet or unusually
-  busy window will distort. The price table is flat per model, so long-context and
-  cache-premium usage is under-estimated.`
+  The API figure estimates cost at public pay-as-you-go prices. It is not a bill.
+  A quiet or unusually busy window can distort the monthly projection. The price table
+  lists higher long-context rates for some models, but every request is priced at the
+  base rate. This underestimates the cost of long-context usage.`
 
 const explainTurnEfficiency = `Turn Efficiency
 
 What it measures
-  How much you get per prompt: the one-shot rate, the median number of turns in sessions
-  that produced code, and output tokens per turn.
+  The one-shot rate and median number of turns cover sessions that produced code.
+  The verdict also shows median output tokens per turn. Sessions recorded as run
+  from a terminal take priority.
 
 How to read it
-  These are prompting-efficiency signals, not quality. A session that lands an edit in a
-  turn or two is efficient. A long session can equally be deliberate, careful work on
-  something hard.
+  A one-shot session has at least one recorded file edit and at most 2 turns in the
+  whole session, including turns after the first edit. The log counts turns but cannot
+  tell an easy task from a good prompt. A long session can be deliberate, careful work
+  on something hard. These figures say nothing about quality. No rate here is graded.
 
 What to do about it
-  A low one-shot rate across many sessions usually points at context: the agent starting
-  without the files, conventions, or constraints it needed. Front-loading that context is
-  the cheapest fix.
+  A low one-shot rate means few sessions with a recorded file edit took 2 turns or
+  fewer in all. The log cannot say why. Tasks may have been harder or larger, or the
+  agent may have lacked context. For a session you remember, check whether the agent
+  started with the files, conventions and constraints it needed. If anything was
+  missing, you can give that context at the start.
 
 Limits
   Task size is invisible here, so this is directional and never a per-person score. Small
   samples are gated: below the minimum session floor the metric reports neutral rather
-  than grading a handful of sessions.`
+  than grading a handful of sessions.
+  If the window includes a terminal session, every figure counts only terminal sessions.
+  Exclusions include sessions started by a script or an SDK caller, with a start this
+  build does not recognize (possibly an editor, a desktop app or a script), recorded
+  under more than one start, or with no start this build could read. With no terminal
+  session, only sessions with no start this build could read count. Scripted runs among
+  them cannot be told apart. If neither group exists, no sessions count. The label
+  beside the verdict name is '—' and no figures are printed. The note still gives
+  the scope and counts exclusions by reason.`

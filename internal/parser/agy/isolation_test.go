@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/assaio/assaio/internal/parser"
 )
@@ -57,17 +58,16 @@ func TestNoPromptContentEscapes(t *testing.T) {
 }
 
 // TestScannerErrorNamesNoContent covers the one path that formats a message rather than a
-// record. A parser that wraps a failing line quotes it, and the failing line here is a prompt:
-// the scanner's error is about the file, so the wrap may name the file's shape and never its
-// bytes.
+// record. A read that fails part-way through a line leaves a prompt in the scanner's buffer: the
+// error is about the file, so the wrap may name the file's shape and never its bytes.
 func TestScannerErrorNamesNoContent(t *testing.T) {
 	long := io.LimitReader(repeat(sentinel), parser.MaxLineBytes+1)
-	_, _, err := ParseTranscript(long, "conv-1")
+	_, _, err := ParseTranscript(io.MultiReader(long, iotest.ErrReader(io.ErrUnexpectedEOF)), "conv-1")
 	if err == nil {
-		t.Fatal("a line past the scanner cap must fail the file")
+		t.Fatal("a failed read must fail the file")
 	}
 	if strings.Contains(err.Error(), sentinel) {
-		t.Errorf("the scanner error quotes the line that overran: %v", err)
+		t.Errorf("the read error quotes the line it stopped in: %v", err)
 	}
 }
 
