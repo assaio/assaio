@@ -1,6 +1,7 @@
 package reprice
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -36,11 +37,12 @@ func windowSpan(b *Basis) string {
 // signedMoney renders a change in cost with its direction. humanize scales from the magnitude
 // only, so the sign is applied here rather than passed through: a negative amount would
 // otherwise skip every unit tier and print in full dollars beside its scaled neighbours.
+// A negated zero is still zero, so the magnitude is taken before it is rendered.
 func signedMoney(v float64) string {
 	if v < 0 {
 		return "-" + humanize.USDCompact(-v)
 	}
-	return "+" + humanize.USDCompact(v)
+	return "+" + humanize.USDCompact(math.Abs(v))
 }
 
 // signedPercent renders a signed share, applying humanize's small-share guard to the
@@ -50,7 +52,7 @@ func signedPercent(v float64) string {
 	if v < 0 {
 		return "-" + humanize.PercentAt(-v, 1)
 	}
-	return "+" + humanize.PercentAt(v, 1)
+	return "+" + humanize.PercentAt(math.Abs(v), 1)
 }
 
 // multipleNote states what a plan multiple means in the direction it points. A multiple is a

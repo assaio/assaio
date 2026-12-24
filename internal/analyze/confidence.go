@@ -170,8 +170,8 @@ func (c *Confidence) signalShare() float64 {
 	return *c.Signal
 }
 
-// activeDays is the observation count for every window-share metric: the number of days
-// the window actually contains usage for, not the number of days it spans.
+// activeDays is the number of days the window actually contains usage for, not the number of
+// days it spans. A verdict over counted tokens rests on tokenDays instead.
 func activeDays(in *Input) int { return len(tokensPerDay(in.Usage)) }
 
 // ConfidenceSummary renders the envelope in one line: the label, what it was counted from,

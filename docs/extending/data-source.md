@@ -36,18 +36,23 @@ has already parsed. Stored state uses the build's identity, which stays constant
 rebuilding the binary does not re-read every file. Released binaries invalidate that state
 automatically. Development builds do not. Use `--full` to see parser changes.
 
-- Any pass can complete a row. Only a rebuild can lower a stored activity count (lines, edits, tool
-  calls, compactions and the like), so a parser fix that lowers a count needs a rebuild to reach
-  stored rows. This applies to in-tree parsers. A rebuild never lowers counts on exec parser plugin
-  rows. No pass ever lowers token counts.
+- For every built-in parser except Claude Code's, any re-read applies fixes that raise or lower activity
+  counts. Each turn comes from one file. A file change, a build's first pass or `--full` triggers a
+  re-read that replaces counts, names and time. After a mid-turn Codex read, `backfill` can report
+  `restated-down=` as activity moves to its own turn. Claude Code transcripts can repeat a turn.
+  Ordinary passes can raise counts, fill missing names and move times earlier. Only a rebuild can lower
+  Claude Code counts or reliably correct names. It must open every input and cover all known logs on disk.
+  Exec parser plugin rows keep the first write. No pass lowers token counts for any source.
 - `backfill` attempts a rebuild with `--full` or when the store has no record of this build reading
   any input from that source, as on the first `backfill` after an upgrade. To rebuild the source,
   every input must open and the pass must include every input for that tool that the store has read
   and that is still on disk.
-- Only an attempted rebuild blocked by an unread transcript prints a note on stderr. It names one
-  such transcript and gives both possible reasons without saying which applies. The file is outside
-  the log roots or cannot be opened. List every root under `sources`, make sure the files can be
-  opened and run `assaio-agent backfill --full` again.
+- `backfill` prints a note on stderr only when an unread transcript blocks a Claude Code rebuild.
+  Only Claude Code rows wait for a rebuild because several transcripts can carry one turn. For every
+  other in-tree source, a re-read replaces the row in any pass, so a blocked rebuild delays nothing.
+  The note names one unread transcript and gives both possible reasons without saying which applies.
+  The file is outside the log roots or cannot be opened. List every root under `sources`, make sure
+  the files can be opened and run `assaio-agent backfill --full` again.
 - If you alternate between two Claude Code config roots, a correction that lowers a stored activity
   count waits until you list both projects roots under `sources.claude` and run `backfill --full`.
   Any pass that stores a sub-agent's own turns removes the aggregate counted alongside them, even
@@ -168,7 +173,8 @@ store line content.
 **Claude Code and Codex currently populate the full set: `LinesAdded`, `LinesRemoved`, `Edits`,
 `ToolCalls`, `Compactions`, and `ReworkLines`.** Copilot CLI provides only the two per-session line
 counts. Claude Code uses structured edit results, sub-agent tool stats, and compaction-boundary
-lines; Codex uses `patch_apply_end` diffs, function/custom tool-call events, and `compacted` events.
+lines; Codex uses file-edit diffs recorded in a `patch_apply_end` event or, in newer builds, a
+`FileChange` item of `item_completed`, function/custom tool-call events, and `compacted` events.
 Both use [`internal/parser.Rework`](../../internal/parser/rework.go) to detect rework. Only Claude
 Code populates `Rejected`: Codex rollout logs do not expose tool-use denials the same way. Gemini
 and Cline report token usage but leave all activity fields at `0`, so they add cost but no line

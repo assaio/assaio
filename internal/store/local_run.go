@@ -8,23 +8,33 @@ import (
 )
 
 // LocalRun inserts the records of every file one ingest pass over a source reads, and decides what
-// each may change on a row that is already stored. One turn can be carried by several transcripts --
-// a forked, resumed or sub-agent transcript repeats a response of its origin and can stop before the
-// result that counts its lines -- and nothing in a record says which carrier it came from: two files
-// of one session differ as much as two sessions do. So the rule looks only at the kind of pass, which
-// the caller decides (startsRebuild in internal/ingest):
+// each may change on a row that is already stored. The first offer of a turn replaces what is stored,
+// names, time and counters together, which is how a corrected rule lowers a figure. Every later offer
+// of the pass merges, so the row ends at the largest figure offered whatever order the files come in.
 //
-//   - a rebuild is meant to settle the source again and reads every file it has. The first offer of a
-//     turn replaces what is stored, which is how a corrected rule lowers a figure, and every later one
-//     merges, so the row ends at the largest figure on disk whatever order the files come in;
-//   - any other pass may miss a carrier, so no offer lowers a counter. Claude Code's names merge for
-//     the same reason, so a corrected one waits for a rebuild too. Every other source keys a turn by
-//     its position in one file, so a re-read is that file's own answer and replaces them.
+// Claude Code is the exception, because several transcripts can carry one of its turns: a forked,
+// resumed or sub-agent transcript repeats a response of its origin and can stop before the result
+// that counts its lines, and nothing in a record says which carrier it came from. So there the kind
+// of pass decides, which the caller settles (startsRebuild in internal/ingest):
 //
-// A rebuild that stops part way can leave a row at a cut copy's figure. Its caller forgets the
-// watermarks of its files before the first write, so the next pass reads them and raises the row
-// again. The limit that remains is a transcript that is gone: a rebuild lowers a turn whose complete
-// carrier was deleted while a cut copy is still on disk.
+//   - a rebuild is meant to settle the source again and reads every file it has, so its first offer
+//     replaces like any other source's;
+//   - any other pass may miss a carrier, so every offer merges: no counter is lowered, and a corrected
+//     name waits for a rebuild too.
+//
+// Every other source's key belongs to one file, so a re-read is that file's own answer in any pass.
+// Its counters have to be replaced together: a call classed differently moves between two purpose
+// columns, and activity after the last closed turn of a growing file moves to the turn that closes
+// next. Merging column by column would keep both places and count it twice.
+//
+// That premise stops at a copy: the same log under a second root is a second file with the same
+// keys. A pass that reads only a shorter copy lowers the row to it, and stays there until a pass
+// reads both, which settles the row at the larger figures.
+//
+// A rebuild of Claude Code that stops part way can leave a row at a cut copy's figure. Its caller
+// forgets the watermarks of its files before the first write, so the next pass reads them and raises
+// the row again. The limit that remains is a transcript that is gone: a rebuild lowers a turn whose
+// complete carrier was deleted while a cut copy is still on disk.
 //
 // It is not safe for concurrent use. A turn is remembered as a 64-bit hash of its key, because a
 // first ingest offers every turn the machine has. A collision only makes one offer merge instead of
@@ -107,11 +117,8 @@ func (l *LocalRun) offer(r *usage.Record) fieldSet {
 	stated := statedFields(r)
 	fresh := stated &^ l.offered[key]
 	l.offered[key] |= stated
-	if l.rebuild {
-		return fresh
-	}
-	if r.Tool == claudeCodeTool {
+	if CarriedBySeveralFiles(r.Tool) && !l.rebuild {
 		return 0
 	}
-	return fresh &^ fieldCounters
+	return fresh
 }

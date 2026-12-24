@@ -5,6 +5,11 @@ import "github.com/assaio/assaio/internal/usage"
 // claudeCodeTool is the one source whose turns several files can carry under one key.
 const claudeCodeTool = "claude-code"
 
+// CarriedBySeveralFiles reports whether several files of tool can carry one turn under one key.
+// Only a pass over all of them may lower what is stored for such a source; for every other
+// source a re-read of the one file is its own answer.
+func CarriedBySeveralFiles(tool string) bool { return tool == claudeCodeTool }
+
 // fieldSet is a set of the columns a restate treats as one answer each.
 type fieldSet uint16
 

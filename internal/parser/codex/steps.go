@@ -25,7 +25,7 @@ type stepRecorder struct {
 	// from the record the closing token_count produces -- the same deferral pending activity
 	// already uses, for the same reason: Codex prices a turn, never a message.
 	turnAt int
-	// patches counts patch_apply_end events seen, so each one's file steps get a dedupe key
+	// patches counts the patch applications seen, so each one's file steps get a dedupe key
 	// that is stable across a re-read of a file that has only grown -- the assumption the
 	// record key already makes with st.turn.
 	patches int

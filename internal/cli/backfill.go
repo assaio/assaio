@@ -18,14 +18,19 @@ unchanged are skipped and reported as unchanged=, so a repeat run costs almost n
 
 A new build re-reads every input once to pick up signals the previous parser could not
 read. Use --full to force the same re-read on the current build -- useful when working on
-a parser. Only a full re-read can lower stored activity counts (lines, edits, tool calls
-and compactions), and only if every log root is listed and every file opens. This applies
-to both --full and the first pass of a new build. No pass lowers token counts. Other
-passes can raise activity counts and update step rows for every built-in source. For
-Claude Code they fill in missing names and can move times earlier, never later. A full
-re-read is needed to reliably correct a stored name. Names include the model, project,
-entrypoint, branch, skill, sub-agent type and cache-miss reason. For other built-in
-sources these passes replace names and times with the values in the log.`,
+a parser. No pass lowers token counts. For Claude Code, only a full re-read can lower
+activity counts or reliably correct a stored name. Every log root must be listed
+and every file must open, both for --full and for a build's first pass over that
+source. This command reports a blocked full re-read only for Claude Code. Several
+transcripts can carry one turn. Other passes can raise counts, update step rows,
+fill in missing names and move times earlier, never later. Names include the model,
+project, entrypoint, branch, skill, sub-agent type and cache-miss reason.
+For other built-in sources each turn comes from one file. Every re-read replaces
+activity counts, names and times with the log's values. Counts cover changed lines,
+edits, tool calls by purpose, tool errors, denials, compactions and rework.
+After a mid-turn Codex read, the next read once the turn closes moves activity
+from the last closed turn to its own row. Expect restated-down= for the earlier row.
+For exec parser plugins the first write wins. Later passes leave counts unchanged.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runBackfill(cmd, ingest.Options{Full: full}, outf)

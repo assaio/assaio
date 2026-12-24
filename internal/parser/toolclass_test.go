@@ -1,6 +1,10 @@
 package parser
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/assaio/assaio/internal/usage"
+)
 
 func TestToolCountsAddClassifiesByAllowlist(t *testing.T) {
 	cases := []struct {
@@ -34,5 +38,27 @@ func TestToolCountsAddClassifiesByAllowlist(t *testing.T) {
 				t.Fatalf("Total() = %d, want %d (every call lands in exactly one bucket)", got.Total(), len(c.names))
 			}
 		})
+	}
+}
+
+// TestAntigravityNamesAreClassedOnlyForAntigravity: a server can expose write_file to another
+// source, where the name is not that source's own and says nothing about what the call did.
+func TestAntigravityNamesAreClassedOnlyForAntigravity(t *testing.T) {
+	names := []string{"read_file", "search_web", "run_command", "write_to_file", "write_file", "edit_file", "finish", "manage_task", "update_steps", "invoke_subagent"}
+	var own, other ToolCounts
+	for _, n := range names {
+		own.AddAntigravity(n)
+		other.Add(n)
+	}
+	if want := (ToolCounts{Reads: 1, Searches: 1, Commands: 1, Writes: 3, Other: 4}); own != want {
+		t.Errorf("Antigravity counts = %+v, want %+v", own, want)
+	}
+	if want := (ToolCounts{Reads: 1, Commands: 1, Writes: 1, Other: 7}); other != want {
+		t.Errorf("another source's counts = %+v, want %+v", other, want)
+	}
+	for _, n := range []string{"search_web", "write_file", "edit_file"} {
+		if kind := StepKind(n); kind != usage.StepOther {
+			t.Errorf("StepKind(%q) = %q, want other", n, kind)
+		}
 	}
 }

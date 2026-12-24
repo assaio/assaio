@@ -2,6 +2,7 @@ package reprice
 
 import (
 	"bytes"
+	"math"
 	"strings"
 	"testing"
 
@@ -146,9 +147,26 @@ func TestSignedPercentNeverReadsAsNoChange(t *testing.T) {
 		{0.0001, "+<0.1%"},
 		{-0.7936, "-79.4%"},
 		{0, "+0.0%"},
+		{math.Copysign(0, -1), "+0.0%"},
 	} {
 		if got := signedPercent(tc.in); got != tc.want {
 			t.Errorf("signedPercent(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestSignedMoneyRendersANegatedZeroAsZero(t *testing.T) {
+	for _, tc := range []struct {
+		in   float64
+		want string
+	}{
+		{0, "+$0"},
+		{math.Copysign(0, -1), "+$0"},
+		{-1500, "-$1.5K"},
+		{1500, "+$1.5K"},
+	} {
+		if got := signedMoney(tc.in); got != tc.want {
+			t.Errorf("signedMoney(%v) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }

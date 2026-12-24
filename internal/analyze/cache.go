@@ -34,7 +34,7 @@ func (cacheValidator) Analyze(in Input) Result {
 		return r
 	}
 
-	r.restsOn(activeDays(&in), "active days")
+	r.restsOn(tokenDays(&in))
 	reuse := t.CacheEfficiency // CacheRead / (CacheRead + Input)
 	writes := readCacheWrites(&in)
 

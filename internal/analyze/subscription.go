@@ -52,7 +52,7 @@ func (subscriptionValidator) Analyze(in Input) Result {
 		return r
 	}
 
-	r.restsOn(activeDays(&in), "active days")
+	r.restsOn(tokenDays(&in))
 	apiMonthly, priced := projectedMonthlyCost(&in)
 	if in.PlanMonthlyCost <= 0 {
 		r.Read = planUnsetRead

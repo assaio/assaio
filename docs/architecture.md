@@ -120,18 +120,24 @@ insert is idempotent on `(tool, dedupe_key)`, and the three entry points differ 
     the store has read for that tool may remain on disk outside the pass. A rebuild marks
     its inputs unread before writing. An interrupted rebuild records none as read, so the
     next pass finishes the job.
-  - In a rebuild the first offer for a turn replaces stored derived counts so a corrected
-    rule can lower them. Later offers keep the larger counts. Other passes only complete
-    rows. Several transcripts can carry one turn and no record identifies the complete
-    copy. A rebuild can lower a row if only a cut copy remains. An unlisted second config
-    root or an input that cannot open blocks downward corrections for the whole source.
-    `backfill` names the blocking file on stderr.
-  - A stated name always beats a blank. Merging two stated names keeps the one that sorts
-    last, independent of file order. A rebuild's first offer replaces a stored name outright.
-    Outside a rebuild Claude Code names only merge. Other sources key turns by position in
-    one file, so a re-read replaces the name. Claude Code keeps the earliest time carrying
-    the response. Other sources replace it. A project resolved for a directory that no
-    longer exists never overwrites a stored one.
+  - In a rebuild the first offer for a turn replaces stored derived counts. Later offers keep
+    the larger counts. Outside a rebuild Claude Code offers only merge. Several transcripts can
+    carry one turn and no record identifies the complete copy. A rebuild can lower a row if
+    only a cut copy remains. An unlisted second config root or an input that cannot open blocks
+    downward corrections for all of Claude Code. Only then does `backfill` name a blocking file
+    on stderr. Every other built-in source keys a turn by position in one file. The first offer
+    in any pass replaces changed lines, edits, tool calls and their purpose split, tool errors,
+    denials, compactions and rework together, so the split sums to the calls. Counts can fall
+    on a re-read after a file change, on a build's first pass or with `--full`. A mid-turn Codex
+    read puts activity after the last token count on the last closed turn. Once the turn closes,
+    the next read moves that activity to its own row. `backfill` reports the earlier row under
+    `restated-down=`. For exec parser plugins the first write wins. No pass lowers token counts.
+  - When names merge, a stated name beats a blank. Of two stated names the one that sorts last
+    wins, independent of file order. A rebuild's first offer replaces a stored name outright.
+    Outside a rebuild Claude Code names only merge, so only a rebuild reliably corrects a name.
+    Claude Code keeps the earliest time carrying the response. Other built-in sources replace
+    names and times on every re-read. A project resolved for a directory that no longer exists
+    never overwrites a stored one.
   - `restate_watch.go` compares rows at the start and end of the pass for `restated-down`,
     `identity-changed` and `steps-changed`. `identity-kept` counts names kept against a
     blank. The store cannot distinguish a fix from a parser regression, so it reports

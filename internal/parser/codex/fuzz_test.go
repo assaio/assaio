@@ -7,8 +7,10 @@ import (
 )
 
 func FuzzParse(f *testing.F) {
-	if seed, err := os.ReadFile("testdata/rollout.jsonl"); err == nil {
-		f.Add(seed)
+	for _, capture := range []string{"testdata/rollout.jsonl", "testdata/rollout_items.jsonl"} {
+		if seed, err := os.ReadFile(capture); err == nil { //nolint:gosec // a fixture path this file lists
+			f.Add(seed)
+		}
 	}
 	f.Add([]byte(""))
 	f.Add([]byte("\n"))
@@ -24,6 +26,11 @@ func FuzzParse(f *testing.F) {
 {"type":"event_msg","timestamp":"2026-07-01T23:59:30Z","payload":{"type":"patch_apply_end","success":true,"changes":{"/x":{"unified_diff":"--- a/x\n+++ b/x\n@@ -1,1 +1,2 @@\n-old\n+new\n+extra"}}}}
 {"type":"event_msg","timestamp":"2026-07-02T00:00:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":0,"output_tokens":50,"reasoning_output_tokens":0,"total_tokens":150}}}}`))
 	f.Add([]byte(`{"type":"session_meta","timestamp":"not-a-timestamp","payload":{"id":"c13"}}`))
+	f.Add([]byte(`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"call_1","status":"completed","changes":{"/a":{"type":"update","unified_diff":"@@ -1 +1 @@\n-y\n+x","move_path":null},"/b":{"type":"add","content":"one\ntwo"},"/c":9223372036854775807},"stdout":"","stderr":""}}}
+{"type":"event_msg","payload":{"type":"patch_apply_end","call_id":"call_1","success":true,"changes":{"/a":{"type":"delete","content":"x"}}}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":7,"status":"completed","changes":[]}}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"call_2","status":"completed","changes":"none"}}}
+{"type":"event_msg","payload":{"type":"item_completed","item":"FileChange"}}`))
 	f.Add([]byte(`{"type":"response_item","payload":{"type":"function_call","name":123}}
 {"type":"response_item","payload":{"type":"custom_tool_call","name":"exec","status":"failed"}}
 {"type":"response_item","payload":{"type":"custom_tool_call","name":"UNKNOWN","status":9}}

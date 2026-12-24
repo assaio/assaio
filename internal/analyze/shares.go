@@ -6,6 +6,7 @@ package analyze
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/assaio/assaio/internal/humanize"
 	"github.com/assaio/assaio/internal/report"
@@ -79,12 +80,57 @@ func pricedTokenSum(models []ModelStat) int64 {
 	return sum
 }
 
-// toolCoverageBars renders each tool's token share, marking cost-only tools. Bars label
+// countsTokens reports whether tokens is a measurement of tool's usage: the tool publishes a
+// token counter, or the total is its own evidence that something counted it.
+func countsTokens(tool string, tokens int64) bool {
+	return tokens > 0 || parser.Answers(tool, parser.SignalTokensTotal)
+}
+
+// uncountedCaveats names the window's sources that have no token counter, for a verdict whose
+// figures are shares of counted tokens and so describe none of them. Empty when every source counts.
+func uncountedCaveats(byTool map[string]int64) []string {
+	var sources []string
+	for tool, tokens := range byTool {
+		if !countsTokens(tool, tokens) {
+			sources = append(sources, tool)
+		}
+	}
+	if len(sources) == 0 {
+		return nil
+	}
+	sort.Strings(sources)
+	return []string{uncountedCaveat(sources)}
+}
+
+func uncountedCaveat(sources []string) string {
+	return "Sources without a token counter (" + strings.Join(sources, ", ") + ") have sessions in this window but are excluded from this verdict's token and cost figures."
+}
+
+// tokenDays is what a verdict over counted tokens rests on: the days on which a source counted
+// them, a counted zero included. When that leaves an active day out the unit changes with it,
+// since adoption prints "active days" over every row and one label must not carry two counts.
+func tokenDays(in *Input) (days int, unit string) {
+	counted := make(map[string]bool)
+	for i := range in.Usage {
+		if r := &in.Usage[i]; countsTokens(r.Tool, rowTokens(r)) {
+			counted[r.Day] = true
+		}
+	}
+	if len(counted) < activeDays(in) {
+		return len(counted), burnDayUnit
+	}
+	return len(counted), "active days"
+}
+
+// toolCoverageBars renders each tool's token share, marking cost-only tools. A tool with no
+// token counter has no share to draw, so it gets no bar rather than one at 0%. Bars label
 // tools, never projects, so they are never pseudonymized (BarsPseudonym stays "").
 func toolCoverageBars(byTool map[string]int64, total int64) []Bar {
 	tools := make([]string, 0, len(byTool))
-	for t := range byTool {
-		tools = append(tools, t)
+	for t, tokens := range byTool {
+		if countsTokens(t, tokens) {
+			tools = append(tools, t)
+		}
 	}
 	sort.Slice(tools, func(i, j int) bool {
 		if byTool[tools[i]] != byTool[tools[j]] {

@@ -27,9 +27,10 @@ import (
 // rule assaio can get wrong. Merged alone, a stored row would stay pinned at an inflated figure
 // forever, which is the failure ROADMAP.md's "a correction reaches history" names as a v1.0
 // condition; so the counters can be replaced too, all thirteen together, which keeps the purpose
-// split summing to tool_calls. Replacing is safe for a session still being written because each rule
-// is monotone in the prefix read: a longer transcript never yields fewer edits, fewer tool calls or
-// less rework for an already-emitted turn.
+// split summing to tool_calls. What makes replacing right is that the offer speaks for the whole
+// turn: one key belongs to one file, or the pass reads every file that can carry it. It is not that a
+// longer file only adds to a turn: a source can attach activity to the last closed turn until the
+// next one closes and takes it over.
 //
 // A name is replaced only by an offer that states one: a source can emit a record before it knows
 // the name (Cline reads the model from a task_metadata.json sidecar that may not exist yet), so a

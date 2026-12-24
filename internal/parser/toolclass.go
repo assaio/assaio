@@ -51,11 +51,20 @@ var toolClasses = map[string]toolClass{
 	"write":              classWrite,
 	"apply_patch":        classWrite,
 	"str_replace_editor": classWrite,
-	// Antigravity CLI names three tools in its captured corpus. finish is deliberately absent:
-	// it ends a conversation rather than doing anything to a file or a shell, so it belongs in
-	// classOther, which an unlisted name reaches by construction.
+	// Antigravity CLI. finish is deliberately absent: it ends a conversation rather than doing
+	// anything to a file or a shell, so it belongs in classOther, which an unlisted name reaches
+	// by construction. So do its task and sub-agent tools.
 	"run_command":   classCommand,
 	"write_to_file": classWrite,
+}
+
+// antigravityClasses holds the names classed for Antigravity CLI alone. They are common enough
+// that a server can expose a tool of the same name to another source, and there the name is
+// unlisted like any other tool that source does not ship.
+var antigravityClasses = map[string]toolClass{
+	"search_web": classSearch,
+	"write_file": classWrite,
+	"edit_file":  classWrite,
 }
 
 // ToolCounts splits tool calls by purpose, mirroring usage.Record's ToolReads..ToolOther.
@@ -66,8 +75,19 @@ type ToolCounts struct {
 }
 
 // Add tallies one tool call under the purpose its name maps to.
-func (c *ToolCounts) Add(name string) {
-	switch toolClasses[name] {
+func (c *ToolCounts) Add(name string) { c.tally(toolClasses[name]) }
+
+// AddAntigravity is Add for a call Antigravity CLI made, which classes that CLI's own names too.
+func (c *ToolCounts) AddAntigravity(name string) {
+	if class, ok := antigravityClasses[name]; ok {
+		c.tally(class)
+		return
+	}
+	c.Add(name)
+}
+
+func (c *ToolCounts) tally(class toolClass) {
+	switch class {
 	case classRead:
 		c.Reads++
 	case classSearch:

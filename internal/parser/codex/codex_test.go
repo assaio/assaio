@@ -12,35 +12,44 @@ import (
 
 var update = flag.Bool("update", false, "update golden files")
 
+// TestParseGolden pins the records of each checked-in rollout: the event-era shape, and the
+// item-era one in which a file edit is a FileChange item and nothing else.
 func TestParseGolden(t *testing.T) {
-	f, err := os.Open("testdata/rollout.jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
+	for _, name := range []string{"rollout", "rollout_items"} {
+		t.Run(name, func(t *testing.T) {
+			f, err := os.Open("testdata/" + name + ".jsonl") //nolint:gosec // a fixture named by this test file
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = f.Close() }()
 
-	recs, _, err := Parse(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := json.MarshalIndent(recs, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got = append(got, '\n')
+			recs, skipped, err := Parse(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if skipped != 0 {
+				t.Fatalf("skipped = %d, want every line of the fixture read or filtered", skipped)
+			}
+			got, err := json.MarshalIndent(recs, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, '\n')
 
-	const golden = "testdata/rollout.golden"
-	if *update {
-		if err := os.WriteFile(golden, got, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatalf("golden mismatch:\n got=%s\nwant=%s", got, want)
+			golden := "testdata/" + name + ".golden"
+			if *update {
+				if err := os.WriteFile(golden, got, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(golden) //nolint:gosec // a golden path derived from this test file's own fixture names
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("golden mismatch:\n got=%s\nwant=%s", got, want)
+			}
+		})
 	}
 }
 
