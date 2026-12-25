@@ -420,8 +420,9 @@ source readable.</li>
 </tr>
 </tbody>
 </table>
-<p>The last row marks the limit. It is why <code>agy</code> is <code>activity-only</code>, not <code>standard</code>: its few figures
-can be checked by eye, and none measures cost.</p>
+<p>The last row shows how a change can go unnoticed. If <code>agy</code> renames <code>tool_calls</code>, assaio gives no
+warning that it missed the calls. <code>agy</code> is <code>activity-only</code> because its log has no token counter.
+None of its figures measures cost.</p>
 <h2 id="reaction--the-fix-loop">Reaction — the fix loop</h2>
 <ol>
 <li><strong>Label and confirm.</strong> Label the issue <code>format-drift</code>; reproduce it with the redacted sample and

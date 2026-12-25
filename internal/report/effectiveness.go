@@ -134,7 +134,7 @@ func accumulateEff(g *EffRow, u *store.UsageRow, t pricing.Table, credit LineCre
 		g.editBlindRows++
 	}
 	g.Refusable = g.Refusable || parser.Answers(u.Tool, parser.SignalRejectedCount)
-	g.Tokened = g.Tokened || parser.Answers(u.Tool, parser.SignalTokensTotal)
+	g.Tokened = g.Tokened || CountsTokens(u.Tool, RowTokens(u))
 	g.LinesAdded += u.LinesAdded
 	g.LinesRemoved += u.LinesRemoved
 	g.Edits += u.Edits

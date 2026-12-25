@@ -25,11 +25,14 @@ source. This command reports a blocked full re-read only for Claude Code. Severa
 transcripts can carry one turn. Other passes can raise counts, update step rows,
 fill in missing names and move times earlier, never later. Names include the model,
 project, entrypoint, branch, skill, sub-agent type and cache-miss reason.
-For other built-in sources each turn comes from one file. Every re-read replaces
-activity counts, names and times with the log's values. Counts cover changed lines,
+For built-in sources except Claude Code, one log supplies each turn's activity
+counts. A re-read replaces those counts, names and times. Activity counts can
+rise or fall. Token counts never fall. Activity counts cover changed lines,
 edits, tool calls by purpose, tool errors, denials, compactions and rework.
-After a mid-turn Codex read, the next read once the turn closes moves activity
-from the last closed turn to its own row. Expect restated-down= for the earlier row.
+For Codex CLI copies, the log that continues past a turn sets its activity counts.
+Codex CLI activity after the last token count stays on the last closed turn
+until the next turn closes. The next read moves that activity to its own row.
+backfill reports the earlier row under restated-down=.
 For exec parser plugins the first write wins. Later passes leave counts unchanged.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

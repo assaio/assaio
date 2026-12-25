@@ -138,7 +138,7 @@ func statuslineDay(ctx context.Context, st *store.Store, start time.Time) (dayTo
 	for i := range rows {
 		out.lines += rows[i].LinesAdded
 		out.lineCapable = out.lineCapable || parser.HasLineOutput(rows[i].Tool)
-		out.tokenCapable = out.tokenCapable || parser.Answers(rows[i].Tool, parser.SignalTokensTotal)
+		out.tokenCapable = out.tokenCapable || report.CountsTokens(rows[i].Tool, report.RowTokens(&rows[i]))
 	}
 	return out, nil
 }

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/assaio/assaio/internal/analyze"
-	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/report"
 )
 
@@ -100,7 +99,7 @@ type facts struct {
 func gather(in *analyze.Input, v verdicts) facts {
 	f := facts{
 		tokens:   in.Totals.Tokens,
-		tokensOK: report.AnySourceAnswers(in.Usage, parser.SignalTokensTotal),
+		tokensOK: report.AnyCounted(in.Usage),
 		cost:     in.Totals.Cost,
 		planCost: in.PlanMonthlyCost,
 		scope:    analyze.ScopeSessions(in.Sessions),

@@ -1284,14 +1284,6 @@ contract or a retention rule, needs a separate decision or lacks the real captur
   a cent as "<0.01". Use the same rule for small positive ratios everywhere the figure appears.
   The `share` card quotes the published string.
 
-- [ ] **B248 · a window with only an uncounted source reads "No usage"** — S · solo — In a window
-  with only Antigravity CLI sessions, four `analyze` verdicts say "No usage in this window." They
-  are `coverage`, `cache-hygiene`, `concentration` and `subscription-fit`. `reasoning-share` says
-  "No output tokens in this window." There was usage. No source counted its tokens. `burn-anomaly`
-  already tells the two cases apart. Other verdicts say "No usage" only for a window with no rows.
-  Give each of the five a message for a window without token counters and omit the zero count of
-  active days.
-
 - [ ] **B249 · Codex item records the parser does not read** — M · solo — Newer Codex builds write
   turns as `item_completed` records. assaio reads only `FileChange`. On the maintainer's logs on
   2026-12-24 it skipped 105,221 `CommandExecution` items (8,721 `failed`, 8,698 of them with a non-zero
@@ -1305,12 +1297,6 @@ contract or a retention rule, needs a separate decision or lacks the real captur
   logs on 2026-12-24 none of 6,946 namespaced calls had a listed name. Repeat the 2026-09-03 field audit
   in `docs/extending/source-fields.md` on current logs. Check each type for a join that avoids double counting.
 
-- [ ] **B250 · `share --format text` ignores `--output`** — S · solo — `share --format text
-  --output card.txt` prints to the terminal, creates no file and exits 0. `--help` describes
-  `--output` as the preview output path. Nothing says the flag was ignored. A script expecting
-  the file gets neither a file nor an error. Write the text to the named file or reject the two
-  flags together with an error explaining why.
-
 - [ ] **B251 · `skipped=` names no file** — S · solo — `backfill` prints `skipped=5` for a source
   without naming the files or explaining why it skipped each line. A line may be invalid JSON,
   exceed the 16 MiB limit or hold a record the parser recognised but could not read. A skipped
@@ -1318,23 +1304,29 @@ contract or a retention rule, needs a separate decision or lacks the real captur
   a manual scan of 4,860 files. Name the files and give the reason under a flag or in `doctor`.
   Never print the contents of the line.
 
-- [ ] **B252 · model lists carry rows that are not a model's usage** — S · both — The `model-fit`
-  verdict lists `<synthetic>: 0 tokens`. Claude Code uses that id on locally generated turns with
-  a usage block of zeros. The zero was counted, but no model ran. The `share` card already drops
-  models with no tokens. Omit them from `model-fit` or explain what they are. Metric plugins also
-  receive an empty model name and `tokens: 0` for a source without a token counter. Nothing marks
-  that zero as an absence. The wire format is frozen at v1.0. Plan an explicit field addition to
-  distinguish an uncounted model from a counted zero in the plugin input.
+- [ ] **B252 · distinguish missing token counts from zero in metric plugin input** — S · both —
+  Metric plugins receive an empty model name and `tokens: 0` for a source without a token counter.
+  Plugins cannot tell whether the source counted zero tokens or counted no tokens at all. The wire
+  format is frozen at v1.0. Plan an explicit field to distinguish the two cases.
 
-- [ ] **B253 · a copy of a log under a second root can lower a stored row** — S · solo — Except
-  for Claude Code, a re-read replaces a turn's activity counts. A backup or synced copy has the same
-  turns. If only a shorter copy is new or changed, only it is read. Counts fall and `backfill` reports
-  this only under `restated-down=`. Reading both files (`backfill --full`) restores the larger counts
-  per row. That rule can leave trailing activity on two rows when one pass reads a mid-turn copy and
-  the original after the turn closes. On the maintainer's logs on 2026-12-24, no two of 4,861 Codex
-  rollouts shared a first line. Releases before v0.40.0 behaved as today. v0.40.0 hid this by never
-  lowering counts outside a rebuild and doubled other activity. Track which file last set each row.
-  Outside a rebuild, never lower a row from a different file.
+- [ ] **B253 · prevent lost or duplicate activity across log copies** — M · solo —
+  - If two Codex logs end on the same turn, counts can fall when a full re-read finds only the
+    shorter copy or assaio re-reads a shorter copy it already knew.
+  - To protect stored counts from a shorter copy, assaio treats a Codex log as a possible copy
+    if it has no record of reading it at that path. This can happen if Codex archives the log
+    while its last turn is still open or a pass stops before assaio records the read. If the
+    correct counts for that open turn total less than the stored counts, assaio keeps the
+    higher stored counts. This limit is new in v0.40.2. `backfill --full` or the first pass of
+    a new build corrects the counts.
+  - GitHub Copilot CLI stores one row per model for the whole session. An outdated copy can lower
+    a row's counts. Reading both copies in one pass can leave the same lines on two models.
+  - A full re-read that finds only a cut Antigravity CLI log can lower its last turn's counts.
+  - If a Codex rollout changes session ID midway, assaio cannot match it to a copy that ends
+    before the change. None of the maintainer's 4,863 rollouts changed ID after a closed turn.
+  - A cut copy can restore a row removed by `clear --before` with activity the next turn already
+    counts.
+
+  Remember which log set each row. Compare Copilot session totals before replacing rows.
 
 ## Refusals (will not build, regardless of demand)
 

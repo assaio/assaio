@@ -17,7 +17,7 @@ import (
 // partial number for good.
 //
 // A push carries the member's own settled rows, so it is a rebuild in LocalRun's terms: its figure
-// is the answer even when lower. A turn repeated inside one push only completes the row.
+// is the answer even when lower. A turn repeated inside one push never lowers it.
 func (s *Store) InsertSynced(ctx context.Context, recs []usage.Record) (int, error) {
 	// The restate watch is the local ingest's: a server operator cannot act on a member's
 	// parser regression, and the member's own backfill already reports it to whoever can.

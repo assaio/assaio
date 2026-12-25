@@ -2,6 +2,10 @@
 
 Status: accepted (2026-09-02)
 
+Status note (2026-12-25): The sample from 2026-09-02 held 26 tool calls in 500 conversations.
+On 2026-12-24 the maintainer's logs held 6,263 tool calls in 15,240 transcripts, but the decision
+stands because the missing token counter determines the tier.
+
 Applies [ADR 0011](0011-capability-gated-metrics.md) to the axis it had never been tested on;
 extends the vocabulary of [ADR 0008](0008-signal-catalog.md)'s depth matrix.
 

@@ -95,8 +95,8 @@ func wantCodexTurns(t *testing.T, st *store.Store, want ...codexTurn) {
 	}
 }
 
-// TestABlockedCodexRebuildNamesNoBlocker: every pass over a Codex rollout replaces what it reads,
-// so a rebuild that an unreadable file blocks lowers nothing less than one that is not blocked.
+// TestABlockedCodexRebuildNamesNoBlocker: a rollout's turns belong to it alone, so a rebuild settles
+// the ones it can read and an unreadable file holds none of them back.
 func TestABlockedCodexRebuildNamesNoBlocker(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".codex", "sessions", "2026", "07", "01")

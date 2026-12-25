@@ -111,7 +111,7 @@ func build(rows []store.UsageRow, t pricing.Table, id MemberIdentity) []Row {
 		u := &rows[i]
 		r := Row{
 			Day: u.Day, Tool: u.Tool, Model: u.Model, Project: u.Project, Entrypoint: u.Entrypoint, Member: u.Member,
-			Granularity: u.Granularity, Tokened: parser.Answers(u.Tool, parser.SignalTokensTotal),
+			Granularity: u.Granularity, Tokened: CountsTokens(u.Tool, RowTokens(u)),
 			In: u.In, Out: u.Out, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
 			InRecorded:         recordedCount(u.Tool, parser.SignalTokensInput, u.In),
 			OutRecorded:        recordedCount(u.Tool, parser.SignalTokensOutput, u.Out),

@@ -120,18 +120,23 @@ insert is idempotent on `(tool, dedupe_key)`, and the three entry points differ 
     the store has read for that tool may remain on disk outside the pass. A rebuild marks
     its inputs unread before writing. An interrupted rebuild records none as read, so the
     next pass finishes the job.
-  - In a rebuild the first offer for a turn replaces stored derived counts. Later offers keep
-    the larger counts. Outside a rebuild Claude Code offers only merge. Several transcripts can
-    carry one turn and no record identifies the complete copy. A rebuild can lower a row if
-    only a cut copy remains. An unlisted second config root or an input that cannot open blocks
-    downward corrections for all of Claude Code. Only then does `backfill` name a blocking file
-    on stderr. Every other built-in source keys a turn by position in one file. The first offer
-    in any pass replaces changed lines, edits, tool calls and their purpose split, tool errors,
-    denials, compactions and rework together, so the split sums to the calls. Counts can fall
-    on a re-read after a file change, on a build's first pass or with `--full`. A mid-turn Codex
-    read puts activity after the last token count on the last closed turn. Once the turn closes,
-    the next read moves that activity to its own row. `backfill` reports the earlier row under
-    `restated-down=`. For exec parser plugins the first write wins. No pass lowers token counts.
+  - For built-in sources other than Claude Code, one log supplies each turn's activity counts.
+    A re-read replaces those counts, names and times. Activity counts can rise or fall. They
+    cover changed lines, edits, tool calls by purpose, tool errors, denials, compactions and
+    rework. The counts by purpose add up to the tool calls. No pass lowers token counts.
+  - Codex CLI activity after the last token count stays on the last closed turn until the next
+    turn closes. The next read moves that activity to its own row. `backfill` reports the
+    earlier row under `restated-down=`.
+  - A copy of a Codex rollout under another log root may end earlier. The log that continues
+    past a turn sets that turn's activity counts. A copy that ends at a turn leaves its counts
+    alone if assaio already has the next turn. Outside a full re-read, a log that assaio reads
+    for the first time cannot lower its last turn's stored activity counts.
+  - Several Claude Code transcripts can carry one turn. Ordinary passes can only raise activity
+    counts, fill missing names and move times earlier. Only a rebuild can lower counts or
+    reliably correct names. Its first offer for a turn replaces the stored counts and names.
+    Later offers keep the larger counts. A rebuild can lower a row if only a cut copy remains.
+    An unlisted second config root or an input that assaio cannot open blocks downward
+    corrections for all of Claude Code. Only then does `backfill` name a blocking file on stderr.
   - When names merge, a stated name beats a blank. Of two stated names the one that sorts last
     wins, independent of file order. A rebuild's first offer replaces a stored name outright.
     Outside a rebuild Claude Code names only merge, so only a rebuild reliably corrects a name.
@@ -226,7 +231,8 @@ Outputs leave the process only when asked:
 - `Store.Export(ctx, since)` returns the raw `usage.Record` rows that `assaio-agent sync`
   pushes. It never scans `cwd`, because that is not a column;
 - `dashboard` and `share` write an HTML file to a path you name (`share` then asks the
-  desktop to open it); for every program assaio runs, see
+  desktop to open it). `share --format text` prints the post text or writes it to the file named
+  by `--output` and opens nothing; for every program assaio runs, see
   [threat-model.md](threat-model.md#the-share-artifact--publication);
 - `report --format json|csv` writes to stdout;
 - `export` uses `internal/snapshot` to turn `Store.Snapshot` rows from one read transaction

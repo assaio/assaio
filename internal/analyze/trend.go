@@ -5,6 +5,7 @@ import (
 
 	"github.com/assaio/assaio/internal/humanize"
 	"github.com/assaio/assaio/internal/parser"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
 
@@ -30,6 +31,15 @@ var (
 		of: rowTokens, count: humanize.Count,
 	}
 )
+
+// measures reports whether r's quantity is a measurement. A token total can be its own evidence
+// (report.CountsTokens), the same test the floor's typical day is read with.
+func (q *trendQty) measures(r *store.UsageRow) bool {
+	if q.signal == parser.SignalTokensTotal {
+		return report.CountsTokens(r.Tool, rowTokens(r))
+	}
+	return parser.Answers(r.Tool, q.signal)
+}
 
 // linesTrendFloor is the line count the busier span must reach before a direction is stated:
 // 1 to 2 lines is a 100% swing on a trivial sample. The busier span rather than both, so output
@@ -110,7 +120,7 @@ func readTrend(in *Input, q trendQty, floor int64) trend {
 	}
 	for i := range in.Usage {
 		r := &in.Usage[i]
-		if !t.recent.holds(r.Day) && !t.prior.holds(r.Day) || !parser.Answers(r.Tool, q.signal) {
+		if !t.recent.holds(r.Day) && !t.prior.holds(r.Day) || !q.measures(r) {
 			continue
 		}
 		switch {
@@ -144,7 +154,7 @@ func (t *trend) sources(in *Input, q trendQty) map[string]bool {
 	running, inSpans := map[string]bool{}, map[string]bool{}
 	for i := range in.Usage {
 		r := &in.Usage[i]
-		if !parser.Answers(r.Tool, q.signal) {
+		if !q.measures(r) {
 			continue
 		}
 		if r.Day <= t.prior.from {

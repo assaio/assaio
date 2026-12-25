@@ -299,9 +299,18 @@ carry one turn. An ordinary pass can raise Claude Code counts, fill in missing n
 earlier, never later. Names include the model, project, entrypoint, branch, skill, sub-agent type and
 cache-miss reason. Only a rebuild can lower Claude Code activity counts or reliably correct names.
 It must read every known Claude Code transcript still on disk so a corrected rule can replace a higher
-figure. For Codex CLI, Gemini CLI, GitHub Copilot CLI, Cline and Antigravity CLI, one file holds each
-turn. Any re-read replaces its counts, names and time. Counts can fall if the file or parser changes.
-A file is read again only if it changes, on a build's first pass or with <code>--full</code>. A mid-turn Codex
+figure.</p>
+<p>For built-in sources other than Claude Code, one log supplies each turn's activity counts. A
+re-read replaces those counts, names and times. Activity counts can rise or fall. Token counts
+never fall.</p>
+<p>A copy of a Codex rollout under another log root may end earlier. The log that continues past a
+turn sets that turn's activity counts. A copy that ends at a turn leaves its counts alone if
+assaio already has the next turn. Outside a full re-read, a log that assaio reads for the first
+time cannot lower its last turn's stored activity counts. The counts by purpose add up to the
+tool calls.</p>
+<p>Short or outdated copies can still lower counts, duplicate activity or prevent assaio from
+matching Codex rollouts that change session ID (<code>B253</code>).</p>
+<p>A file is read again only if it changes, on a build's first pass or with <code>--full</code>. A mid-turn Codex
 read puts activity after the last token count on the last closed turn. The next read after the turn
 closes moves that activity to its own row. Expect <code>backfill</code> to report the earlier row under
 <code>restated-down=</code>. For exec parser plugins, the first write wins and later passes leave counts alone.</p>

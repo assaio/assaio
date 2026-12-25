@@ -29,6 +29,9 @@ func (cacheValidator) Layer() layer.Layer { return layer.Activity } // how much 
 func (cacheValidator) Analyze(in Input) Result {
 	r := Result{Name: cacheName, Title: cacheTitle, Describe: cacheDescribe, HowToRead: cacheHowToRead}
 	t := in.Totals
+	if r.uncounted(&in, burnDayUnit, "No source in this window counts tokens, so the share of billed input served from cache is unknown.") {
+		return r
+	}
 	if t.Input == 0 && t.CacheRead == 0 && t.CacheWrite == 0 {
 		r.noData("active days", "No usage in this window.")
 		return r

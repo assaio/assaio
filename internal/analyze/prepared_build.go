@@ -100,7 +100,6 @@ func buildModelStats(rows []store.UsageRow, prices pricing.Table, totalTokens in
 		m.CacheWrite1h += r.CacheWrite1h
 		m.Lines += recordedLines(r)
 		m.Tokens += r.In + r.Out + r.CacheRead + r.CacheWrite
-		m.Tokened = m.Tokened || countsTokens(r.Tool, rowTokens(r))
 		cost, ok := prices.CostTokens(r.Model, usageTokens(r))
 		credit.Fold(&m.LineRate, r, cost, ok, true)
 	}

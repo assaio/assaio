@@ -206,20 +206,20 @@ has already parsed. Stored state uses the build's identity, which stays constant
 rebuilding the binary does not re-read every file. Released binaries invalidate that state
 automatically. Development builds do not. Use <code>--full</code> to see parser changes.</p>
 <ul>
-<li>For every built-in parser except Claude Code's, any re-read applies fixes that raise or lower activity
-counts. Each turn comes from one file. A file change, a build's first pass or <code>--full</code> triggers a
-re-read that replaces counts, names and time. After a mid-turn Codex read, <code>backfill</code> can report
-<code>restated-down=</code> as activity moves to its own turn. Claude Code transcripts can repeat a turn.
-Ordinary passes can raise counts, fill missing names and move times earlier. Only a rebuild can lower
-Claude Code counts or reliably correct names. It must open every input and cover all known logs on disk.
+<li>For built-in sources other than Claude Code, one log supplies each turn's activity counts.
+A re-read replaces those counts, names and times. Activity counts can rise or fall. If copies
+of a Codex rollout differ, the log that continues past a turn sets that turn's activity counts.
 Exec parser plugin rows keep the first write. No pass lowers token counts for any source.</li>
 <li><code>backfill</code> attempts a rebuild with <code>--full</code> or when the store has no record of this build reading
 any input from that source, as on the first <code>backfill</code> after an upgrade. To rebuild the source,
 every input must open and the pass must include every input for that tool that the store has read
 and that is still on disk.</li>
 <li><code>backfill</code> prints a note on stderr only when an unread transcript blocks a Claude Code rebuild.
-Only Claude Code rows wait for a rebuild because several transcripts can carry one turn. For every
-other in-tree source, a re-read replaces the row in any pass, so a blocked rebuild delays nothing.
+Several Claude Code transcripts can carry one turn. Ordinary passes can only raise activity
+counts, fill missing names and move times earlier. Only a rebuild can lower counts or reliably
+correct names. Its first offer for a turn replaces the stored counts. Later offers keep the
+larger counts. The rebuild must open every input and cover all known logs on disk. A blocked
+rebuild still updates other built-in sources from the logs it can read.
 The note names one unread transcript and gives both possible reasons without saying which applies.
 The file is outside the log roots or cannot be opened. List every root under <code>sources</code>, make sure
 the files can be opened and run <code>assaio-agent backfill --full</code> again.</li>

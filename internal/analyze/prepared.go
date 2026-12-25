@@ -15,9 +15,6 @@ type ModelStat struct {
 	Tier string
 	// Tokens is In+Output+CacheRead+CacheWrite summed (reasoning is a subset of output, not re-added) across this model's usage.
 	Tokens int64
-	// Tokened reports whether any of this model's usage came from a source that counts tokens.
-	// When false, Tokens is an absence rather than a measured zero.
-	Tokened bool
 	// Input, Output, CacheRead, CacheWrite are the same usage summed per token type.
 	Input, Output, CacheRead, CacheWrite int64
 	// CacheWrite1h is the portion of CacheWrite that bought a 1-hour cache lifetime and is

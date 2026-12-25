@@ -12,11 +12,12 @@ silently improves its own past is indistinguishable, from the inside, from one t
 each correction is written down, with the release that shipped it, and
 [CHANGELOG.md](../CHANGELOG.md) carries a one-line entry pointing here.
 
-**How to read it.** Entries are newest first, grouped by the release that shipped the
-correction, and each states that release again so a deep link is self-contained. Anchors are
-stable: an entry keeps its `#anchor` even if its wording is edited. The text of every entry is
-the text it shipped with — figures, corpus sizes and all — so the measurement that justified a
-correction stays attached to it.
+**How to read it.** Entries are newest first, grouped by the release that shipped the correction,
+and each states that release again so a deep link is self-contained. Anchors are stable: an entry
+keeps its `#anchor` even if its wording is edited. The text of every entry is the text it shipped
+with — figures, corpus sizes and all — so the measurement that justified a correction stays
+attached to it. If a published entry turns out to be wrong, we correct it in place and note the
+correction in that release's changelog.
 
 **What is here and what is not.** A correction is an entry that describes something being
 *wrong* and then *put right*: a wrong number, a fabricated zero, a verdict resting on nothing,
@@ -31,6 +32,66 @@ the maintainer's own corpus, the corpus is named beside it.
 
 ## [Unreleased]
 
+## [0.40.2] - 2026-12-25
+
+<a id="a-window-nobody-counted-read-as-no-usage"></a>
+
+### A window nobody counted read as no usage
+
+*Corrected in v0.40.2, released 2026-12-25.*
+
+Since v0.25.0 added Antigravity CLI, a window with only its sessions made `coverage`,
+`cache-hygiene`, `concentration` and `subscription-fit` say "No usage in this window."
+`reasoning-share` said "No output tokens in this window." Antigravity CLI recorded usage but
+counted no tokens. All except `concentration` reported "0 active days". So did `throughput`,
+though its message was correct.
+
+The five verdicts now start with "No source in this window counts tokens, so ..." and name the
+source in a caveat. They report 0 "days with token data" or, for `concentration`, 0 "projects with
+token data". `throughput` reports 0 "line-recording days". In an empty window, `reasoning-share`
+says "No output tokens in this window." The other four say "No usage in this window." The
+dashboard shows the same verdicts. Stored data was correct. Run `analyze` again.
+
+<a id="a-log-copy-moved-activity-between-turns"></a>
+
+### A log copy moved activity between turns
+
+*Corrected in v0.40.2, released 2026-12-25.*
+
+A shorter copy of a Codex rollout under a second log root could lower a turn's activity counts or
+count some activity twice. This could happen in one pass, even with `backfill --full`. Log copies
+never affected token counts or cost.
+
+Codex writes a token count when a turn closes. Until the next turn closes, assaio puts new
+activity on the last closed turn. A copy that stops mid-turn can therefore put activity on the
+last closed turn. The longer log assigns that activity to the next turn. [A re-read counted
+activity twice](#a-re-read-counted-activity-twice) said `backfill --full` kept the larger counts.
+For such a copy, keeping them counted that activity twice.
+
+The log that continues past a turn now sets that turn's activity counts. A copy that ends at a
+turn leaves its counts alone if assaio already has the next turn. Outside a full re-read, a log
+that assaio reads for the first time cannot lower its last turn's stored activity counts. All
+activity counts for a turn come from one log, so the counts by purpose add up to the tool calls.
+
+Run `backfill` after the upgrade. The first pass of a new build, like `backfill --full`, re-reads
+every log on disk that assaio can open. This corrects affected rows if assaio can read the longer
+log.
+
+On 2026-12-25, no two of the maintainer's 4,863 Codex rollouts shared a first line, so none had
+such a copy. That day we made a second, shorter copy of each of 60 of those rollouts. The previous
+release stored 252 edits, 23,628 added lines and 2,424 tool calls instead of 192 edits, 19,899
+added lines and 2,304 tool calls, even after `backfill --full`. The new build stored the counts
+of the originals in every order we tried. In a separate comparison without copies, both builds
+stored identical usage rows (390,538).
+
+If both Codex logs end on the same turn, counts can still fall when a full re-read finds only
+the shorter copy or assaio re-reads a shorter copy it already knew. Starting in v0.40.2, assaio
+treats a Codex log as a possible shorter copy if it has no record of reading it at that path.
+This can leave the last turn's counts too high if the log moves while that turn is open or a
+pass stops before assaio records the read. `backfill --full` or the first pass of a new build
+corrects them. An outdated GitHub Copilot CLI copy can lower a model's counts or, if a pass
+reads both copies, leave the same lines on two models (`B253`).
+
 ## [0.40.1] - 2026-12-24
 
 <a id="codex-edits-recorded-as-items-read-as-zero"></a>
@@ -41,9 +102,11 @@ the maintainer's own corpus, the corpus is named beside it.
 
 Every release through v0.40.0 read Codex edits only from `patch_apply_end` events. Newer Codex
 builds record a file edit as a `FileChange` item of `item_completed`. Every rollout in that
-format showed 0 edits, 0 lines added, 0 lines removed, 0 rework and no write call or edit step.
-Token counts and cost were right. Codex cost per 100 lines was too high or showed a dash. The
-share of calls that produce was too low. A session that edited files counted as one that did not.
+format showed 0 edits, 0 lines added, 0 lines removed and 0 rework. The `FileChange` item counted
+as neither a write call nor an edit step. If the rollout also named an `apply_patch` call, that
+call still counted as a write call. Token counts and cost were right. Codex cost per 100 lines
+was too high or showed a dash. The share of calls that produce was too low. A session that edited
+files counted as one that did not.
 
 No line failed to parse. Files, records, skipped lines and token totals stayed the same, so no
 canary fired. The v0.26 field audit recorded `item_completed` as deliberately unread. On the
@@ -55,7 +118,8 @@ On the maintainer's logs on 2026-12-24, 331 of 4,860 Codex rollouts held 7,672 `
 all `completed`. None of the rollouts held a `patch_apply_end`. A v0.40.0 store held 0 Codex edits
 and 0 changed lines. After one `backfill` it held 7,672 edits, 416,667 lines added, 42,407 lines
 removed and 17,151 rework lines. A separate count of the raw items gave the same 7,672 edits,
-416,667 lines added and 42,407 removed. No source's token total changed. No Claude Code row changed.
+416,667 lines added and 42,407 removed. No source's token total changed. No Claude Code row
+changed. A later count that day found 4,861 Codex rollouts because Codex had written one more.
 
 assaio now reads `FileChange` like `patch_apply_end`. A `completed` item counts as one edit with
 its lines. `failed` and `declined` each count as an attempt and a tool error with no lines. Neither
@@ -125,6 +189,7 @@ This release changes the class of three Antigravity tool names. In a test, 3 cal
 3 calls. A team server rejects the whole push if a row's split does not sum to its tool calls.
 This case was caught before release. No released build produced such a row in a v0.40.0 store
 because v0.40.0 changed no class.
+
 For every built-in source except Claude Code, the first read of a turn in any pass now replaces
 its activity counts together. Token counts never fall. Claude Code rows are unchanged. The rule
 in [A second transcript lowered a stored turn's activity counts](#a-second-transcript-lowered-a-stored-turn),
@@ -162,8 +227,9 @@ Coverage and model-fit now omit both rows. Each verdict names every source in th
 token counter in a caveat. A model keeps its row if a source with a counter actually counted zero
 tokens. Confidence for all five verdicts counts only days with token data.
 
-In a window with only sources that have no token counter, several verdicts still say "No usage
-in this window." That is false and is recorded as `B248`.
+In a window with only sources that have no token counter, several verdicts still say "No usage in
+this window." That is false and is recorded as `B248`. v0.40.2 fixed this as described in [A
+window nobody counted read as no usage](#a-window-nobody-counted-read-as-no-usage).
 
 Run `analyze` again. Nothing stored was wrong.
 

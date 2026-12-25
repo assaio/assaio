@@ -1,6 +1,8 @@
 package report
 
 import (
+	"slices"
+
 	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/store"
 )
@@ -51,6 +53,29 @@ func AnySourceAnswers(rows []store.UsageRow, id string) bool {
 // second copy of the sum is a second answer to what a window cost.
 func RowTokens(r *store.UsageRow) int64 {
 	return r.In + r.Out + r.CacheRead + r.CacheWrite
+}
+
+// CountsTokens reports whether tokens is a measurement of tool's usage: the tool publishes a
+// token counter, or the total is its own evidence that something counted it. The second half is
+// what keeps a row from a source this build does not know, synced or stored by a newer one.
+func CountsTokens(tool string, tokens int64) bool {
+	return tokens > 0 || parser.Answers(tool, parser.SignalTokensTotal)
+}
+
+// CountedUsage keeps the rows whose tokens something counted (CountsTokens).
+func CountedUsage(rows []store.UsageRow) []store.UsageRow {
+	var kept []store.UsageRow
+	for i := range rows {
+		if CountsTokens(rows[i].Tool, RowTokens(&rows[i])) {
+			kept = append(kept, rows[i])
+		}
+	}
+	return kept
+}
+
+// AnyCounted reports whether something counted the tokens of any row (CountsTokens).
+func AnyCounted(rows []store.UsageRow) bool {
+	return slices.ContainsFunc(rows, func(r store.UsageRow) bool { return CountsTokens(r.Tool, RowTokens(&r)) })
 }
 
 // TokensIn totals RowTokens across rows, so a caller can state a subset's reach as a share
