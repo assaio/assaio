@@ -23,7 +23,7 @@ jobs:
       - id: golangci-lint
         name: golangci-lint version pinned in the Makefile
         run: echo "version=v$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         # Must be built with Go 1.27 or newer; golangci-lint refuses a module whose toolchain
         # targets a language version newer than its own.
         with: { version: "${{ steps.golangci-lint.outputs.version }}" }
