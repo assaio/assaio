@@ -28,7 +28,7 @@ import (
 // forever, which is the failure ROADMAP.md's "a correction reaches history" names as a v1.0
 // condition; so the counters can be replaced too, all thirteen together, which keeps the purpose
 // split summing to tool_calls. What makes replacing right is that the offer speaks for the whole
-// turn: one key belongs to one file, or the pass reads every file that can carry it. It is not that a
+// turn (LocalRun.answers), or the pass reads every file that can carry it. It is not that a
 // longer file only adds to a turn: a source can attach activity to the last closed turn until the
 // next one closes and takes it over.
 //
@@ -148,6 +148,11 @@ func restateArgs(r *usage.Record, repoID int64, replace fieldSet) []any {
 	project, subpath := r.Project, r.Subpath
 	if r.ProjectGuessed {
 		project, subpath, repoID = "", "", 0
+	}
+	if replace.has(fieldWithheld) {
+		withheld := *r
+		withheld.ClearActivity()
+		r = &withheld
 	}
 	return []any{
 		r.Granularity,

@@ -118,7 +118,7 @@ func TestModelFitTierLinesComeOnlyFromTheirOwnModel(t *testing.T) {
 }
 
 // TestModelFitListsOnlyModelsWhoseTokensWereCounted: the list ranks models by tokens, so usage from
-// a source with no token counter has no place in it, while a counted zero does. The withheld usage
+// a source with no token counter has no place in it, and neither has an id no model ran under. The withheld usage
 // stays in ByModel, and its days are not evidence for a share of tokens.
 func TestModelFitListsOnlyModelsWhoseTokensWereCounted(t *testing.T) {
 	uncounted := store.UsageRow{Day: "2026-07-11", Tool: "agy", ToolCalls: 2}
@@ -133,7 +133,7 @@ func TestModelFitListsOnlyModelsWhoseTokensWereCounted(t *testing.T) {
 		{
 			"a counted zero",
 			[]store.UsageRow{counted, {Day: "2026-07-12", Tool: "claude-code", Model: "<synthetic>"}},
-			[]string{"claude-sonnet-4-5: 1.0K tokens", "<synthetic>: 0 tokens"},
+			[]string{"claude-sonnet-4-5: 1.0K tokens"},
 			1,
 		},
 		{

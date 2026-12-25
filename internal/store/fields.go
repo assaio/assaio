@@ -7,7 +7,7 @@ const claudeCodeTool = "claude-code"
 
 // CarriedBySeveralFiles reports whether several files of tool can carry one turn under one key.
 // Only a pass over all of them may lower what is stored for such a source; for every other
-// source a re-read of the one file is its own answer.
+// source a re-read of the one file is its own answer, and LocalRun.answers tells a copy from it.
 func CarriedBySeveralFiles(tool string) bool { return tool == claudeCodeTool }
 
 // fieldSet is a set of the columns a restate treats as one answer each.
@@ -26,6 +26,11 @@ const (
 	fieldMissReason
 	// fieldInserted is not a column: it marks a turn whose row the pass itself created.
 	fieldInserted
+	// fieldSettled is not a column either: a file of the pass has stated the turn's counters
+	// for good (LocalRun.answers).
+	fieldSettled
+	// fieldWithheld is not a column either: another reading speaks for the counters.
+	fieldWithheld
 )
 
 func (f fieldSet) has(field fieldSet) bool { return f&field != 0 }

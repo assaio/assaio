@@ -46,8 +46,8 @@ type Result struct {
 	StepsChanged int
 	// Blocker is the input that kept this pass from being a rebuild when it was meant as one: one
 	// outside the roots searched that is still on disk, or one that would not open. Empty when the
-	// pass rebuilt, when it was never meant to, and for a source whose every pass replaces what
-	// it reads, where a rebuild lowers nothing a plain pass would not.
+	// pass rebuilt, when it was never meant to, and for a source whose turns
+	// belong to one file each, whose rebuild settles what it can read whatever blocks it.
 	Blocker string
 	// horizon is the oldest step this run keeps; steps older are never inserted. Unexported:
 	// it is an input to the pass, not part of what the pass reports.
@@ -55,6 +55,8 @@ type Result struct {
 	// run writes this pass's records and steps and knows which several of its files repeat.
 	// Unexported and an input like horizon; startResult sets both.
 	run *store.LocalRun
+	// readBefore holds the inputs of this source with a record of a read, from any build.
+	readBefore map[string]bool
 }
 
 // startResult begins one source's pass over inputs. The kind of pass is settled here, before the
@@ -68,12 +70,23 @@ func startResult(ctx context.Context, st *store.Store, sk *skipper, tool string,
 	if store.CarriedBySeveralFiles(tool) {
 		res.Blocker = blocker
 	}
-	// Both kinds of pass read a file whatever its watermark says and can lower a row from it. A
-	// watermark left standing would make the next pass skip a file whose read stopped part way.
-	if rebuild || (sk.full && !store.CarriedBySeveralFiles(tool)) {
+	// A blocked rebuild still reads every file it was given, which settles a source whose turns
+	// belong to one file each: a corrected rule has to reach the last turn of every log too.
+	rebuild = rebuild || (blocker != "" && !store.CarriedBySeveralFiles(tool))
+	// It reads a file whatever its watermark says and can lower a row from it. A watermark left
+	// standing would make the next pass skip a file whose read stopped part way.
+	if rebuild {
 		if err := sk.forget(ctx, st, inputs); err != nil {
 			return res, err
 		}
+	}
+	known, err := st.IngestPaths(ctx, tool)
+	if err != nil {
+		return res, err
+	}
+	res.readBefore = make(map[string]bool, len(known))
+	for _, path := range known {
+		res.readBefore[path] = true
 	}
 	res.run = st.NewLocalRun(rebuild)
 	return res, nil

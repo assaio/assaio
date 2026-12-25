@@ -8,9 +8,9 @@ import (
 )
 
 // LocalRun inserts the records of every file one ingest pass over a source reads, and decides what
-// each may change on a row that is already stored. The first offer of a turn replaces what is stored,
-// names, time and counters together, which is how a corrected rule lowers a figure. Every later offer
-// of the pass merges, so the row ends at the largest figure offered whatever order the files come in.
+// each may change on a row that is already stored. The first offer of a name or a time in a pass
+// replaces what is stored and every later one merges with it. The counters of a turn are taken whole
+// from the reading that speaks for it (answers), which is how a corrected rule lowers a figure.
 //
 // Claude Code is the exception, because several transcripts can carry one of its turns: a forked,
 // resumed or sub-agent transcript repeats a response of its origin and can stop before the result
@@ -18,18 +18,15 @@ import (
 // of pass decides, which the caller settles (startsRebuild in internal/ingest):
 //
 //   - a rebuild is meant to settle the source again and reads every file it has, so its first offer
-//     replaces like any other source's;
+//     replaces, counters included, and every later one merges;
 //   - any other pass may miss a carrier, so every offer merges: no counter is lowered, and a corrected
 //     name waits for a rebuild too.
 //
-// Every other source's key belongs to one file, so a re-read is that file's own answer in any pass.
-// Its counters have to be replaced together: a call classed differently moves between two purpose
-// columns, and activity after the last closed turn of a growing file moves to the turn that closes
-// next. Merging column by column would keep both places and count it twice.
-//
-// That premise stops at a copy: the same log under a second root is a second file with the same
-// keys. A pass that reads only a shorter copy lowers the row to it, and stays there until a pass
-// reads both, which settles the row at the larger figures.
+// Every other source's key belongs to one file, so a re-read is that file's own answer in any pass;
+// answers says how far a shorter copy of the log is kept from giving it. The counters have to be replaced together:
+// a call classed differently moves between two purpose columns, and activity after the last closed
+// turn of a growing file moves to the turn that closes next. Merging column by column would keep
+// both places and count it twice.
 //
 // A rebuild of Claude Code that stops part way can leave a row at a cut copy's figure. Its caller
 // forgets the watermarks of its files before the first write, so the next pass reads them and raises
@@ -42,6 +39,8 @@ import (
 type LocalRun struct {
 	store   *Store
 	rebuild bool
+	// newFile says the records now offered come from a path with no record of a read (StartFile).
+	newFile bool
 	seed    maphash.Seed
 	// offered holds, per turn, the fields some file of this pass has already stated.
 	offered map[uint64]fieldSet
@@ -65,6 +64,10 @@ func (s *Store) NewLocalRun(rebuild bool) *LocalRun {
 		silent: make(map[recordKey]fieldSet), steps: newStepRun(),
 	}
 }
+
+// StartFile says whether the store has a record, from any build, of reading the file whose records
+// come next. One without may be a copy of a log it has. Without a call every file counts as read.
+func (l *LocalRun) StartFile(readBefore bool) { l.newFile = !readBefore }
 
 // Insert writes one file's records, restates the ones already stored, and returns how many were new.
 func (l *LocalRun) Insert(ctx context.Context, recs []usage.Record) (int, error) {
@@ -103,22 +106,33 @@ func (l *LocalRun) write(ctx context.Context, recs []usage.Record, watched bool)
 	if len(recs) == 0 {
 		return 0, Restated{}, nil
 	}
+	answers, err := l.answers(ctx, recs)
+	if err != nil {
+		return 0, Restated{}, err
+	}
 	replace := make(map[*usage.Record]fieldSet, len(recs))
 	for i := range recs {
-		replace[&recs[i]] = l.offer(&recs[i])
+		replace[&recs[i]] = l.offer(&recs[i], answers[i])
 	}
 	args := func(r *usage.Record, repoID int64) []any { return restateArgs(r, repoID, replace[r]) }
 	return l.store.insertWith(ctx, recs, restateActivitySQL, args, watched)
 }
 
-// offer remembers what r states and returns the fields it may replace.
-func (l *LocalRun) offer(r *usage.Record) fieldSet {
+// offer remembers what r states and returns the fields it may replace. answers is whether its counters
+// speak for the turn, which only a source whose keys belong to one file is asked.
+func (l *LocalRun) offer(r *usage.Record, answers bool) fieldSet {
 	key := l.hash(r)
 	stated := statedFields(r)
 	fresh := stated &^ l.offered[key]
 	l.offered[key] |= stated
-	if CarriedBySeveralFiles(r.Tool) && !l.rebuild {
+	switch {
+	case !CarriedBySeveralFiles(r.Tool) && answers:
+		return fresh | fieldCounters
+	case !CarriedBySeveralFiles(r.Tool):
+		return fresh&^fieldCounters | fieldWithheld
+	case l.rebuild:
+		return fresh
+	default:
 		return 0
 	}
-	return fresh
 }

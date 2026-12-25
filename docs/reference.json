@@ -1543,8 +1543,8 @@
         {
           "name": "output",
           "type": "string",
-          "default": "assaio-share.html",
-          "usage": "preview output path"
+          "default": "",
+          "usage": "output path for the HTML preview (default assaio-share.html) or post text (default terminal)"
         },
         {
           "name": "since",

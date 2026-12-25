@@ -28,6 +28,18 @@ func (r *Result) noData(unit, takeaway string) {
 	r.Takeaway = takeaway
 }
 
+// uncounted ends a verdict over tokens in a window whose sources keep no token counter, and reports
+// whether it did. Such a window had usage nobody measured: "No usage" or a basis of zero active days
+// would deny it.
+func (r *Result) uncounted(in *Input, unit, takeaway string) bool {
+	if len(in.Usage) == 0 || report.AnyCounted(in.Usage) {
+		return false
+	}
+	r.noData(unit, takeaway)
+	r.Caveats = uncountedCaveats(tokensByTool(in.Usage))
+	return true
+}
+
 // readFor returns the favorable Read (Key "good", favorableLabel upper-cased) when ok,
 // else the shared "WATCH" fallback (Key "watch") every validator uses for its
 // non-favorable state.

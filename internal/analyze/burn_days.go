@@ -3,7 +3,6 @@ package analyze
 import (
 	"sort"
 
-	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/store"
 )
@@ -36,7 +35,7 @@ func medianTokens(days []dayBurn) int64 { return int64(medianOf(burnValues(days)
 // floor is one typical day of this window: a week that burned less than a single ordinary day
 // holds too little for its direction to mean anything.
 func readTokensTrend(in *Input) trend {
-	days := tokensPerDay(report.UsageAnswering(in.Usage, parser.SignalTokensTotal))
+	days := tokensPerDay(report.CountedUsage(in.Usage))
 	return readTrend(in, tokensTrend, medianTokens(days))
 }
 

@@ -18,6 +18,9 @@ const (
 	throughputHowToRead = "Lines added is an output-volume signal and nothing more. More lines is not better work and fewer is not worse, so this reports the count and its direction and grades neither -- read it beside rework and model fit before deciding what a change in it means."
 	// throughputTopN caps the top-projects bars shown in the report.
 	throughputTopN = 5
+	// lineDayUnit is what the rate divides by: a day on which only a source that records no lines
+	// ran is an active day and not one of these.
+	lineDayUnit = "line-recording days"
 )
 
 func init() { Register(throughputValidator{}) }
@@ -46,14 +49,14 @@ func (throughputValidator) Analyze(in Input) Result {
 	// give. Summing them anyway printed "AI lines total: 0" under an output-layer read, which
 	// says the AI produced nothing rather than that nothing here counts what it produced.
 	if !report.AnySourceAnswers(in.Usage, parser.SignalLinesAdded) {
-		r.noData("active days", "No source in this window records a changed line, so output cannot be read from it.")
+		r.noData(lineDayUnit, "No source in this window records a changed line, so output cannot be read from it.")
 		return r
 	}
 	// A rate of lines per day divides only the days a line could have been recorded on: a day
 	// on which only a source that records no lines ran would otherwise read as a day of zero
 	// output. The read rests on those same days.
 	lineDays, allDays := lineRecordingDays(in.Usage)
-	r.restsOn(lineDays, "line-recording days")
+	r.restsOn(lineDays, lineDayUnit)
 	tr := readTrend(&in, linesTrend, linesTrendFloor)
 
 	r.Read = reportedRead

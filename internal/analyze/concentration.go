@@ -41,6 +41,9 @@ func (concentrationValidator) Layer() layer.Layer { return layer.Output } // the
 //nolint:gocritic // Input is a small value bundle required by the Validator interface; analyzed once per CLI run, not a hot path.
 func (concentrationValidator) Analyze(in Input) Result {
 	r := Result{Name: concentrationName, Title: concentrationTitle, Describe: concentrationDescribe, HowToRead: concentrationHowToRead}
+	if r.uncounted(&in, "projects with token data", "No source in this window counts tokens, so each project's share of tokens cannot be compared with its share of changed lines.") {
+		return r
+	}
 	if len(in.ByProject) == 0 || in.Totals.Tokens == 0 {
 		r.noData("projects", "No usage in this window.")
 		return r

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/assaio/assaio/internal/layer"
 	"github.com/assaio/assaio/internal/report"
@@ -162,42 +161,4 @@ func premiumTierLabel() string {
 
 func cheaperTierLabel() string {
 	return fmt.Sprintf("cheaper (<$%.0f/1M out)", premiumOutputPriceFloor*1e6)
-}
-
-// modelBars ranks models by token usage descending, for the dashboard's model-split
-// visualization. No re-sort needed here: BuildInput already sorts ByModel by Tokens desc.
-// It is nil when no source behind the window counts tokens: models ran, so an empty ranking
-// would deny usage that was only never measured.
-func modelBars(models []ModelStat) []Bar {
-	var maxTokens int64
-	if len(models) > 0 {
-		maxTokens = models[0].Tokens
-	}
-	var bars []Bar
-	for i := range models {
-		m := &models[i]
-		if !m.Tokened {
-			continue
-		}
-		bars = append(bars, Bar{Label: groupLabel(m.Model), Value: humanize.Count(m.Tokens) + " tokens", Frac: fracOf(m.Tokens, maxTokens)})
-	}
-	return bars
-}
-
-// linesPerMTok renders AI lines per 1M tokens, "—" when tokens is zero.
-// linesPerMTokFloor is the token base below which the rate is an artifact of its denominator
-// rather than a property of the model. A tier that ran a few thousand tokens and happened to
-// catch a whole session's line credit reads in the millions of lines per million tokens, beside
-// a real figure in the hundreds -- an 830x contrast off 3.5K tokens on the maintainer's own
-// store, printed directly under a how-to-read suggesting the cheaper model is the bargain.
-const linesPerMTokFloor = 100_000
-
-func linesPerMTok(lines, tokens int64) string {
-	if tokens == 0 {
-		return "—"
-	}
-	if tokens < linesPerMTokFloor {
-		return "—"
-	}
-	return strconv.FormatFloat(float64(lines)*1_000_000/float64(tokens), 'f', 1, 64)
 }

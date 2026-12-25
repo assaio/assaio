@@ -37,9 +37,11 @@ func (coverageValidator) Layer() layer.Layer { return layer.Activity } // the sh
 func (coverageValidator) Analyze(in Input) Result {
 	r := Result{Name: coverageName, Title: coverageTitle, Describe: coverageDescribe, HowToRead: coverageHowToRead}
 	byTool := tokensByTool(in.Usage)
+	if r.uncounted(&in, burnDayUnit, "No source in this window counts tokens, so the share of tokens backed by high-confidence data is unknown.") {
+		return r
+	}
 	if in.Totals.Tokens == 0 {
 		r.noData("active days", "No usage in this window.")
-		r.Caveats = uncountedCaveats(byTool)
 		return r
 	}
 

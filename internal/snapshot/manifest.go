@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/assaio/assaio/internal/parser"
+	"github.com/assaio/assaio/internal/report"
 	"github.com/assaio/assaio/internal/signal"
 	"github.com/assaio/assaio/internal/store"
 )
@@ -37,7 +38,7 @@ func count(usage []Usage) Counts {
 			c.UnpricedUsage++
 			c.UnpricedTokens += u.Tokens.billable()
 		}
-		if !parser.Answers(u.Tool, parser.SignalTokensTotal) {
+		if !report.CountsTokens(u.Tool, u.Tokens.billable()) {
 			c.UntokenedUsage++
 		}
 		if !parser.Answers(u.Tool, parser.SignalLinesAdded) {

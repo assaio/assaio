@@ -9,8 +9,8 @@ import (
 	"github.com/assaio/assaio/internal/store"
 )
 
-// startsRebuild decides whether a pass over inputs settles tool again from every file it has. Only a
-// source whose turns several files can carry needs one to lower what is stored (store.LocalRun says
+// startsRebuild decides whether a pass over inputs settles tool again from every file it has. A
+// source whose turns several files can carry needs one to lower anything stored (store.LocalRun says
 // what each kind of pass writes). A wrong yes is permanent there, because the files are then recorded
 // as read, so the pass must be meant as a rebuild and must cover the source:
 //

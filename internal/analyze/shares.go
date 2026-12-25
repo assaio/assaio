@@ -80,18 +80,12 @@ func pricedTokenSum(models []ModelStat) int64 {
 	return sum
 }
 
-// countsTokens reports whether tokens is a measurement of tool's usage: the tool publishes a
-// token counter, or the total is its own evidence that something counted it.
-func countsTokens(tool string, tokens int64) bool {
-	return tokens > 0 || parser.Answers(tool, parser.SignalTokensTotal)
-}
-
 // uncountedCaveats names the window's sources that have no token counter, for a verdict whose
 // figures are shares of counted tokens and so describe none of them. Empty when every source counts.
 func uncountedCaveats(byTool map[string]int64) []string {
 	var sources []string
 	for tool, tokens := range byTool {
-		if !countsTokens(tool, tokens) {
+		if !report.CountsTokens(tool, tokens) {
 			sources = append(sources, tool)
 		}
 	}
@@ -112,7 +106,7 @@ func uncountedCaveat(sources []string) string {
 func tokenDays(in *Input) (days int, unit string) {
 	counted := make(map[string]bool)
 	for i := range in.Usage {
-		if r := &in.Usage[i]; countsTokens(r.Tool, rowTokens(r)) {
+		if r := &in.Usage[i]; report.CountsTokens(r.Tool, rowTokens(r)) {
 			counted[r.Day] = true
 		}
 	}
@@ -128,7 +122,7 @@ func tokenDays(in *Input) (days int, unit string) {
 func toolCoverageBars(byTool map[string]int64, total int64) []Bar {
 	tools := make([]string, 0, len(byTool))
 	for t, tokens := range byTool {
-		if countsTokens(t, tokens) {
+		if report.CountsTokens(t, tokens) {
 			tools = append(tools, t)
 		}
 	}

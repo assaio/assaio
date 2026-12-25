@@ -96,7 +96,7 @@ func Take(in *analyze.Input, results []analyze.Result, opts *Options) Snapshot {
 		Version: SnapshotVersion, TakenAt: at, Window: window, ParsedBy: in.ParsedBy,
 		Tokens: in.Totals.Tokens, Cost: in.Totals.Cost, Priced: in.Totals.Priced,
 		UnpricedShare: opts.UnpricedShare, UnpricedNote: unpricedNote,
-		TokensCapable: report.AnySourceAnswers(in.Usage, parser.SignalTokensTotal),
+		TokensCapable: report.AnyCounted(in.Usage),
 		Lines:         in.Totals.Lines,
 		LinesCapable:  report.AnySourceAnswers(in.Usage, parser.SignalLinesAdded),
 		Sessions:      len(in.Sessions),
@@ -144,7 +144,7 @@ func Take(in *analyze.Input, results []analyze.Result, opts *Options) Snapshot {
 func tokenBlind(usage []store.UsageRow, models map[string]int64) []string {
 	counted := make(map[string]bool, len(models))
 	for i := range usage {
-		if parser.Answers(usage[i].Tool, parser.SignalTokensTotal) {
+		if report.CountsTokens(usage[i].Tool, report.RowTokens(&usage[i])) {
 			counted[usage[i].Model] = true
 		}
 	}

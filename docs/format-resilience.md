@@ -131,8 +131,9 @@ Which canaries catch these failures, and which do not:
 | writes a `created_at` in another format | `skipped` — undatable turns are counted, not silently dropped |
 | renames `tool_calls` | **nothing.** The 500 conversations captured 2026-09-02 held only 26 tool calls. On the maintainer's logs on 2026-12-24, 15,240 transcripts held 6,263 calls. No canary compares a source's tool-call count with its own history. A rename would leave Antigravity CLI showing 0 tool calls without warning. |
 
-The last row marks the limit. It is why `agy` is `activity-only`, not `standard`: its few figures
-can be checked by eye, and none measures cost.
+The last row shows how a change can go unnoticed. If `agy` renames `tool_calls`, assaio gives no
+warning that it missed the calls. `agy` is `activity-only` because its log has no token counter.
+None of its figures measures cost.
 
 ## Reaction — the fix loop
 

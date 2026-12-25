@@ -147,6 +147,7 @@ func ingestInput(ctx context.Context, sk *skipper, cache *projectCache, res *Res
 		res.Unchanged++
 		return nil
 	}
+	res.run.StartFile(res.readBefore[in.path])
 	p, err := parse()
 	if insErr := ingestParsed(ctx, cache, res, p.Records, p.Skipped, err); insErr != nil {
 		return insErr

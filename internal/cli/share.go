@@ -14,7 +14,7 @@ import (
 	"github.com/assaio/assaio/internal/store"
 )
 
-// shareDefaultOutput is where the preview is written when --output is not given.
+// shareDefaultOutput is where the HTML preview is written when --output is not given.
 const shareDefaultOutput = "assaio-share.html"
 
 // shareFirstRunNotice is what an empty store sees before anything is read. `share` is the
@@ -54,7 +54,7 @@ backfill can recover once the source has deleted its transcripts.`,
 		},
 	}
 	c.Flags().StringVar(&since, "since", "30d", "time window, e.g. 7d")
-	c.Flags().StringVar(&output, "output", shareDefaultOutput, "preview output path")
+	c.Flags().StringVar(&output, "output", "", "output path for the HTML preview (default assaio-share.html) or post text (default terminal)")
 	c.Flags().StringVar(&format, "format", "html", "output format: html|text")
 	c.Flags().BoolVar(&demo, "demo", false, "render bundled sample data instead of this machine's usage")
 	c.Flags().BoolVar(&noOpen, "no-open", false, "write the preview without opening a browser")
@@ -174,8 +174,10 @@ func shareFrom(cmd *cobra.Command, st *store.Store, start time.Time, o shareOpts
 	}
 	assay := share.Build(in, runValidatorResults(analyze.Validators(), &in), windowLabel(o.since), basis)
 	if o.format == "text" {
-		out(cmd, share.Text(&assay))
-		return nil
+		return shareText(cmd, share.Text(&assay), o.output)
+	}
+	if o.output == "" {
+		o.output = shareDefaultOutput
 	}
 	if err := writeShareFile(o.output, &assay); err != nil {
 		return err
@@ -187,6 +189,19 @@ func shareFrom(cmd *cobra.Command, st *store.Store, start time.Time, o shareOpts
 	if err := openInBrowser(cmd.Context(), o.output); err != nil {
 		notef(cmd, "Could not open a browser (%v); open %s yourself.\n", err, o.output)
 	}
+	return nil
+}
+
+// shareText prints the post text, or writes it to path when one is given.
+func shareText(cmd *cobra.Command, text, path string) error {
+	if path == "" {
+		out(cmd, text)
+		return nil
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil { //nolint:gosec // shareable text, deliberately world-readable
+		return err
+	}
+	outf(cmd, "Wrote post text to %s.\n", path)
 	return nil
 }
 

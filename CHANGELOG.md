@@ -33,6 +33,42 @@ Discussion.
 
 ## [Unreleased]
 
+## [0.40.2] - 2026-12-25
+
+### Changed
+
+- **`model-fit`** now omits model IDs with zero tokens. Claude Code uses `<synthetic>` for turns
+  it generates locally. No model ran on those turns.
+- Updated LiteLLM prices from the 2026-12-24 snapshot, from 7,761 to 7,916 entries (160 added,
+  5 removed). Token prices changed for 13 existing entries. `retained.json` gained 1 key and
+  lost none. 51 keys now use retained prices alone. assaio now prices usage under 130 of the
+  added IDs and no longer prices usage under the 5 removed IDs. All other estimates stay the same.
+
+### Fixed
+
+- **Five verdicts** now explain why they lack token data when only Antigravity CLI recorded usage.
+  Four wrongly said "No usage in this window." `reasoning-share` said "No output tokens in this
+  window." The dashboard shows the same verdicts. Run `analyze` again.
+  ([correction](docs/corrections.md#a-window-nobody-counted-read-as-no-usage))
+- **Shorter copies of a Codex rollout** could lower activity counts or count activity twice.
+  The first `backfill` after the upgrade re-reads all logs still on disk.
+  Log copies never affected token counts or cost.
+  ([correction](docs/corrections.md#a-log-copy-moved-activity-between-turns))
+- **`share --format text --output FILE`** now writes the file and prints
+  "Wrote post text to FILE." It used to print the text to the terminal and exit 0 without writing
+  a file. Without `--output`, text still goes to the terminal.
+- **The v0.40.1 documentation** misstated which sources an unreadable or unlisted log can affect.
+  Such a log can block a full re-read for any built-in source. Only Claude Code rows wait for a
+  rebuild, so `backfill` prints a note only for Claude Code. The Codex edits correction also
+  overstated which rollouts lost write calls and edit steps. A named `apply_patch` call still
+  counted as a write call.
+
+### Security
+
+- **CI** now pins GitHub CodeQL Action to 4.39.7 instead of 4.39.5 to fix
+  GHSA-r4rr-x8p7-qv2x. Tokens passed to the init step could leak to later steps, debug artifacts
+  or the Actions cache. The shipped binary is unchanged.
+
 ## [0.40.1] - 2026-12-24
 
 ### Fixed
@@ -2199,7 +2235,8 @@ Discussion.
 - Cost honesty throughout: every `$` disclosed as an estimate at public
   pay-as-you-go API prices; unpriced models render an honest blank, never a fake `$0`.
 
-[Unreleased]: https://github.com/assaio/assaio/compare/v0.40.1...HEAD
+[Unreleased]: https://github.com/assaio/assaio/compare/v0.40.2...HEAD
+[0.40.2]: https://github.com/assaio/assaio/releases/tag/v0.40.2
 [0.40.1]: https://github.com/assaio/assaio/releases/tag/v0.40.1
 [0.40.0]: https://github.com/assaio/assaio/releases/tag/v0.40.0
 [0.39.0]: https://github.com/assaio/assaio/releases/tag/v0.39.0

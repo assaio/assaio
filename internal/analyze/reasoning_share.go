@@ -30,6 +30,9 @@ func (reasoningValidator) Layer() layer.Layer { return layer.Activity } // the r
 //nolint:gocritic // Input is required by the Validator interface; analyzed once per run, not a hot path.
 func (reasoningValidator) Analyze(in Input) Result {
 	r := Result{Name: reasoningName, Title: reasoningTitle, Describe: reasoningDescribe, HowToRead: reasoningHowToRead}
+	if r.uncounted(&in, burnDayUnit, "No source in this window counts tokens, so the share of output tokens used for reasoning is unknown.") {
+		return r
+	}
 	if in.Totals.Output == 0 {
 		r.noData("active days", "No output tokens in this window.")
 		return r

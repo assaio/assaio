@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"github.com/assaio/assaio/internal/layer"
-	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/report"
 
 	"github.com/assaio/assaio/internal/humanize"
@@ -51,7 +50,7 @@ func (burnValidator) Analyze(in Input) Result {
 	// counts them. A source that keeps none contributes a day of zero burn, which is not a
 	// quiet day: it is a day nobody measured, and it drags the median every spike is judged
 	// against toward zero.
-	tokened := report.UsageAnswering(in.Usage, parser.SignalTokensTotal)
+	tokened := report.CountedUsage(in.Usage)
 	days := tokensPerDay(tokened)
 	// The coverage is a day share, not a row share, because every figure here is denominated
 	// in days. A row share moves with how finely a source writes its rows -- one per turn

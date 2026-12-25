@@ -3,7 +3,6 @@ package report
 import (
 	"time"
 
-	"github.com/assaio/assaio/internal/parser"
 	"github.com/assaio/assaio/internal/pricing"
 	"github.com/assaio/assaio/internal/store"
 )
@@ -148,7 +147,7 @@ func BuildInventory(rows []store.UsageRow, t pricing.Table) Inventory {
 		tools[r.Tool] = struct{}{}
 		entrypoints[r.Entrypoint] = struct{}{}
 		days[r.Day] = struct{}{}
-		if parser.Answers(r.Tool, parser.SignalTokensTotal) {
+		if CountsTokens(r.Tool, RowTokens(r)) {
 			tokenDays[r.Day] = struct{}{}
 		}
 		inv.TotalLinesAdded += r.LinesAdded
@@ -164,7 +163,7 @@ func BuildInventory(rows []store.UsageRow, t pricing.Table) Inventory {
 			inv.HasUnpriced = true
 			inv.Unpriced.Rows++
 			inv.Unpriced.Tokens += tokens
-			if !parser.Answers(r.Tool, parser.SignalTokensTotal) {
+			if !CountsTokens(r.Tool, tokens) {
 				inv.Unpriced.Untokened++
 			}
 		}

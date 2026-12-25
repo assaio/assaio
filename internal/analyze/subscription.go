@@ -47,6 +47,9 @@ func (subscriptionValidator) WindowScoped() {}
 //nolint:gocritic // Input is a small value bundle required by the Validator interface; analyzed once per CLI run, not a hot path.
 func (subscriptionValidator) Analyze(in Input) Result {
 	r := Result{Name: subscriptionName, Title: subscriptionTitle, Describe: subscriptionDescribe, HowToRead: subscriptionHowToRead}
+	if r.uncounted(&in, burnDayUnit, "No source in this window counts tokens, so the flat plan's price cannot be compared with the cost of usage at API prices.") {
+		return r
+	}
 	if in.Totals.Tokens == 0 {
 		r.noData("active days", "No usage in this window.")
 		return r
